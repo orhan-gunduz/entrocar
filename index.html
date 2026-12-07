@@ -609,6 +609,13 @@ textarea{font:12.5px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
 [dir=rtl] .mx th:first-child,[dir=rtl] .mx td:first-child{text-align:right;left:auto;right:0}
 bdi[dir=ltr]{unicode-bidi:isolate}
 [dir=rtl] .num,[dir=rtl] .amt,[dir=rtl] input[type=number]{direction:ltr;unicode-bidi:isolate;text-align:right}
+.stn{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:12px 14px;cursor:pointer;color:var(--ink);font:inherit;text-align:start}
+.stn:hover{border-color:var(--ac)}
+.stn .t-ico{margin:0;flex:none}
+.stn-t{flex:1;font-weight:600;font-size:14.5px}
+.stn-go{color:var(--mu);display:grid;place-items:center}
+[dir=rtl] .stn-go svg{transform:scaleX(-1)}
+#stnm:empty{display:none}
 </style>
 </head>
 <body>
@@ -666,7 +673,10 @@ const IC={
   plus:'<path d="M12 5v14M5 12h14"/>',
   cam:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
-  x:'<path d="M18 6 6 18M6 6l12 12"/>'
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  pump:'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M6 8h6M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
+  plug:'<path d="M9 2v5M15 2v5M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v6"/>',
+  ext:'<path d="M7 17 17 7M8 7h9v9"/>'
 };
 const svg=(p,s)=>'<svg width="'+(s||20)+'" height="'+(s||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
 const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -710,12 +720,12 @@ function buildMonths(){
   MN=[];MS=[];
   for(let m=0;m<12;m++){const d=new Date(Date.UTC(2021,m,15));
     MN.push(cap(new Intl.DateTimeFormat(lc,{month:"long",timeZone:"UTC"}).format(d)));
-    MS.push(cap(new Intl.DateTimeFormat(lc,{month:"short",timeZone:"UTC"}).format(d)).replace(/\.$/,""));}
+    MS.push(LANG==="ar"?String(m+1):cap(new Intl.DateTimeFormat(lc,{month:"short",timeZone:"UTC"}).format(d)).replace(/\.$/,""));}
 }
 function setLangCore(l){LANG=LANGS.includes(l)?l:"en";buildMonths()}
 setLangCore("tr");
 /* Sürüm etiketi: geri bildirim mesajına girer. Her yayında güncelleyin. */
-const APP_VERSION="0.13.0 (beta)";
+const APP_VERSION="0.14.0 (beta)";
 /* Geri bildirimin gideceği yer. Boşsa "Geri bildirim gönder" metni kopyalar/paylaşır. wa: ülke kodlu numara (başında + yok), email: adres. */
 const FEEDBACK={wa:"",email:""};
 const SV=4;
@@ -1126,6 +1136,9 @@ function lineChart(vals,sel){
   return s+'</svg>';
 }
 const tile=(l,v,u,ic,cl)=>'<div class="tile">'+(ic?'<div class="t-ico '+(cl||"ic-blue")+'">'+svg(ic,16)+'</div>':"")+'<div class="tl-l">'+l+'</div><div class="tl-v">'+v+(v!=="–"&&u?'<small>'+u+'</small>':"")+'</div></div>';
+const stnCard=()=>{const ev=EV(),t=ev?tx("Yakındaki Şarj İstasyonları"):tx("Yakındaki İstasyonlar");
+  return '<button class="card stn" data-act="stn" aria-label="'+esc(t)+'"><span class="t-ico '+(ev?"ic-teal":"ic-amber")+'">'+svg(ev?IC.plug:IC.pump,18)+'</span><span class="stn-t">'+t+'</span><span class="stn-go" aria-hidden="true">'+svg(IC.ext,18)+'</span></button><p id="stnm" class="hint" role="status" aria-live="polite"></p>'};
+const stnUrl=()=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(EV()?tx("şarj istasyonu"):tx("akaryakıt istasyonu"));
 function pMonth(){
   const a=rng()[0],b=rng()[1],A=agg(a,b),cu=esc(S.cur);
   const py=V.m?V.y:V.y-1,pm=V.m?V.m-1:11,P=agg(mk(py,pm)+"-01",mk(py,pm)+"-31"),Y=agg(V.y+"-01-01",b);
@@ -1151,7 +1164,7 @@ function pMonth(){
   const cats=Object.keys(A.by).map(k=>[k,A.by[k]]).sort((x,y)=>y[1]-x[1]);
   const bk=cats.length&&A.tot>0?'<section class="card"><h3>'+tx("Kategorilere göre")+'</h3><div class="bk">'+cats.map(c=>'<div><div class="bkt"><span>'+esc(catLab(c[0]))+"</span><span><b>"+f(c[1])+"</b><em>"+f(c[1]/A.tot*100,0)+' %</em></span></div><div class="br"><i style="width:'+(c[1]/cats[0][1]*100).toFixed(1)+'%"></i></div></div>').join("")+"</div></section>"
     :'<section class="card empty"><p>'+tx("Bu ay için kayıt yok.")+'</p><div class="row"><button class="btn pri" data-act="add">'+tx("Kayıt ekle")+'</button></div></section>';
-  return hero+tiles+chart+bk;
+  return hero+tiles+stnCard()+chart+bk;
 }
 function pYear(){
   const M=yearM(),A=agg(V.y+"-01-01",V.y+"-12-31"),cu=esc(S.cur),n=new Date();
@@ -1852,6 +1865,11 @@ document.addEventListener("click",e=>{
     setLang(D.l,true);draw();
     if(k==="set"){openSet();Object.keys(keep).forEach(i=>{const el=$("#"+i);if(el)el.value=keep[i]})}
     else if(k==="quick"){const ft=SH.ft;openQuick();SH.ft=ft;document.querySelectorAll('#qft [data-act="qft"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.f===ft)));Object.keys(keep).forEach(i=>{const el=$("#"+i);if(el)el.value=keep[i]})}
+  }
+  else if(a==="stn"){
+    const m=$("#stnm");
+    if(typeof navigator.onLine==="boolean"&&!navigator.onLine){if(m){m.textContent=tx("İstasyonları görmek için internet bağlantısı gerekir");setTimeout(()=>{if(m.isConnected)m.textContent=""},5000)}}
+    else{if(m)m.textContent="";try{window.open(stnUrl(),"_blank","noopener")}catch(x){location.href=stnUrl()}}
   }
   else if(a==="tab"){V.tab=D.t;draw()}
   else if(a==="mode"){V.mode=D.md;draw()}
