@@ -784,11 +784,21 @@ function buildMonths(){
 function setLangCore(l){LANG=LANGS.includes(l)?l:"en";buildMonths()}
 setLangCore("tr");
 /* Sürüm etiketi: geri bildirim mesajına girer. Her yayında güncelleyin. */
-const APP_VERSION="0.15.0 (beta)";
+const APP_VERSION="0.16.0 (beta)";
 /* Geri bildirimin gideceği yer. Boşsa "Geri bildirim gönder" metni kopyalar/paylaşır. wa: ülke kodlu numara (başında + yok), email: adres. */
 const FEEDBACK={wa:"",email:""};
 const SV=4;
 const DEF_CAR=tx("Aracım");
+/* Varsayılan para birimi (yalnızca yeni kurulumda): dil etiketindeki bölgeden, yoksa saat diliminden, yoksa EUR. */
+let DEF_CUR="CHF";
+const CUR_REG={CH:"CHF",LI:"CHF",TR:"TRY",US:"USD",GB:"GBP",CA:"CAD",AU:"AUD",BR:"BRL",SA:"SAR",AE:"AED",EG:"EGP",MA:"MAD",DZ:"DZD",TN:"TND",QA:"QAR",KW:"KWD",JO:"JOD",IQ:"IQD",LB:"LBP",MX:"MXN",AR:"ARS",CL:"CLP",CO:"COP",PE:"PEN",PL:"PLN",CZ:"CZK",HU:"HUF",SE:"SEK",NO:"NOK",DK:"DKK",RO:"RON",BG:"BGN",RU:"RUB",UA:"UAH",IN:"INR",JP:"JPY",CN:"CNY",KR:"KRW",ZA:"ZAR",NZ:"NZD",AO:"AOA",MZ:"MZN",
+  AT:"EUR",BE:"EUR",CY:"EUR",DE:"EUR",EE:"EUR",ES:"EUR",FI:"EUR",FR:"EUR",GR:"EUR",HR:"EUR",IE:"EUR",IT:"EUR",LT:"EUR",LU:"EUR",LV:"EUR",MT:"EUR",NL:"EUR",PT:"EUR",SI:"EUR",SK:"EUR"};
+const CUR_TZ={"Europe/Zurich":"CHF","Europe/Vaduz":"CHF","Europe/Istanbul":"TRY","Asia/Istanbul":"TRY","Europe/London":"GBP","America/Sao_Paulo":"BRL","Asia/Riyadh":"SAR","Asia/Dubai":"AED","Africa/Cairo":"EGP","Africa/Casablanca":"MAD"};
+function detectCur(langs,tz){
+  for(const l of (langs||[])){const m=/^[a-z]{2,3}[-_](?:[A-Za-z]{4}[-_])?([A-Za-z]{2})\b/.exec(String(l));if(m&&CUR_REG[m[1].toUpperCase()])return CUR_REG[m[1].toUpperCase()]}
+  if(tz&&CUR_TZ[tz])return CUR_TZ[tz];
+  return "EUR";
+}
 const f=(n,d)=>{d=d==null?2:d;return Number(n).toLocaleString(LOCALE[LANG],{minimumFractionDigits:d,maximumFractionDigits:d})};
 const p2=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
@@ -840,7 +850,7 @@ function migrate(raw){
   return {
     sv:SV,
     car:String(raw.car||DEF_CAR),
-    cur:String(raw.cur||"CHF"),
+    cur:String(raw.cur||DEF_CUR),
     bud:Math.max(0,Number(raw.bud)||0),
     logs:(Array.isArray(raw.logs)?raw.logs:[]).filter(okLog).map(migLog),
     rem:(Array.isArray(raw.rem)?raw.rem:[]).filter(r=>r&&r.n).map(migRem),
@@ -1123,6 +1133,7 @@ let S,stErr=false,hold=false;
   let j=null,raw=null;
   try{j=localStorage.getItem("agd")}catch(e){}
   if(j){try{raw=JSON.parse(j)}catch(e){hold=true;try{localStorage.setItem("agd_bozuk",j)}catch(x){}}}
+  try{DEF_CUR=detectCur(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language],(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone)}catch(e){}
   try{S=migrate(raw||{})}catch(e){S=migrate({});hold=true}
   if(raw&&!hold&&(Number(raw.sv)||1)<SV){try{if(!localStorage.getItem("agd_pre_v"+SV))localStorage.setItem("agd_pre_v"+SV,j)}catch(e){}}
   if(!S.ds){S.iss.push(demoIssue());S.ds=1}
@@ -1512,7 +1523,8 @@ function openQuick(){
   openSh('<div class="sh-h"><h2>'+tx("Hoş geldiniz")+'</h2><button class="ib" data-act="close" aria-label="'+tx("Kapat")+'">'+svg(IC.x)+"</button></div>"
     +'<p class="hint">'+tx("Üç bilgi yeter. Marka, model yılı gibi ayrıntıları sonra Ayarlar › Araç ayarları bölümünden girebilirsiniz.")+'</p>'
     +'<div class="fld"><label for="qn">'+tx("Araç (adı / modeli)")+'</label><input id="qn" maxlength="50" placeholder="'+tx("örn. Toyota Corolla 1.6")+'"></div>'
-    +'<div class="fld"><label for="qkm">'+tx("Güncel km")+'</label><input id="qkm" type="number" inputmode="numeric" min="0" step="1" placeholder="230000"></div>'
+    +'<div class="two"><div class="fld"><label for="qkm">'+tx("Güncel km")+'</label><input id="qkm" type="number" inputmode="numeric" min="0" step="1" placeholder="230000"></div>'
+    +'<div class="fld"><label for="qcu">'+tx("Para birimi")+'</label><input id="qcu" maxlength="5" value="'+esc(S.cur)+'"></div></div>'
     +'<div class="fld"><label>'+tx("Yakıt türü")+'</label><div class="seg2 wide" role="group" aria-label="'+tx("Yakıt türü")+'" id="qft">'+FUELS.map(f2=>'<button data-act="qft" data-f="'+f2+'" aria-pressed="'+(f2==="benzin")+'" style="padding:10px 2px;font-size:13px">'+tx(FUEL_LAB[f2])+"</button>").join("")+"</div></div>"
     +langChips()
     +'<div id="sm" class="msg" role="alert"></div><div class="acts"><button class="btn pri" data-act="qgo">'+tx("Başla")+'</button><button class="btn" data-act="close">'+tx("Şimdilik atla")+'</button></div>');
@@ -1520,6 +1532,7 @@ function openQuick(){
 function quickGo(){
   const name=$("#qn").value.trim().slice(0,50),km=parseInt($("#qkm").value)||0;
   if(!(km>0))return msg(tx("Güncel km’yi girin."));
+  S.cur=($("#qcu").value||"").trim().slice(0,5)||S.cur;
   const v={mk:"",md:name,ft:SH.ft,km:km,tm:defTm(name,SH.ft)==="z"?"z":"?"};
   if(v.ft==="elektrik")v.tm="?";
   if(isPro())addPlan(v,planFor(v),()=>({on:true}));
@@ -1920,7 +1933,7 @@ document.addEventListener("click",e=>{
   if(a==="theme"){applyTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark")}
   else if(a==="lang"){
     const k=SH&&SH.k,keep={};
-    ["sc","su","sb","qn","qkm"].forEach(i=>{const el=$("#"+i);if(el)keep[i]=el.value});
+    ["sc","su","sb","qn","qkm","qcu"].forEach(i=>{const el=$("#"+i);if(el)keep[i]=el.value});
     setLang(D.l,true);draw();
     if(k==="set"){openSet();Object.keys(keep).forEach(i=>{const el=$("#"+i);if(el)el.value=keep[i]})}
     else if(k==="quick"){const ft=SH.ft;openQuick();SH.ft=ft;document.querySelectorAll('#qft [data-act="qft"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.f===ft)));Object.keys(keep).forEach(i=>{const el=$("#"+i);if(el)el.value=keep[i]})}
@@ -1983,7 +1996,7 @@ document.addEventListener("click",e=>{
     S.rem=S.rem.filter(r=>String(r.id)!==String(SH.id));save();closeSh();draw();
   }
   else if(a==="setsave"){
-    {const cv=$("#sc").value.trim().slice(0,50);S.car=cv&&cv!==tx(DEF_CAR)?cv:(cv?DEF_CAR:S.car)}S.cur=$("#su").value.trim().slice(0,5)||"CHF";S.bud=Math.max(0,parseFloat($("#sb").value)||0);
+    {const cv=$("#sc").value.trim().slice(0,50);S.car=cv&&cv!==tx(DEF_CAR)?cv:(cv?DEF_CAR:S.car)}S.cur=$("#su").value.trim().slice(0,5)||DEF_CUR;S.bud=Math.max(0,parseFloat($("#sb").value)||0);
     save();closeSh();draw();
   }
   else if(a==="bkcopy")copy($("#bk").value).then(ok=>(ok&&markBk(),msg(ok?tx("Yedek kopyalandı."):tx("Kopyalanamadı. Metni elle seçip kopyalayın."),ok)));
