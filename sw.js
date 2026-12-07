@@ -1,6 +1,6 @@
 /* Entrocar çevrimdışı önbellek. Önce ağdan dener (güncel sürüm gelsin), ağ yoksa önbellekten açar.
    Sürüm değiştirince CACHE adını artırın. Kullanıcı verisi buraya girmez: yalnızca uygulama dosyaları. */
-const CACHE = "entrocar-v4";
+const CACHE = "entrocar-v5";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

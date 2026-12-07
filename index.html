@@ -228,6 +228,7 @@ h1{
   font-size:13.5px;
   font-weight:600;
 }
+.note.bad{background:var(--bad-bg,#fde8ea);color:var(--bad,#b4232c);border-color:currentColor}
 .note .lnk{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .card{
   background:var(--sf);
@@ -419,6 +420,7 @@ h1{
   border:1px solid var(--ln);border-left-width:4px;border-radius:var(--r-lg);
   background:var(--sf);box-shadow:var(--sh-sm);
 }
+.remw{margin-bottom:10px}.rdone{display:flex;justify-content:flex-end;margin-top:6px}
 .rem.s2{border-left-color:var(--bad)}
 .rem.s1{border-left-color:var(--warn)}
 .rem.s0{border-left-color:var(--ok)}
@@ -610,7 +612,6 @@ const $=s=>document.querySelector(s);
 const MN=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 const MS=["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
 const CATS=["Yakıt","Sigorta","Araç vergisi","Vinyet","Servis / Bakım","Tamir / Parça","Lastik","Muayene (MFK)","Park","Yıkama","Diğer"];
-const PRE=["Motor yağı","Triger kayışı","Muayene (MFK)","Lastik değişimi","Fren balatası","Sigorta yenileme"];
 const IC={
   gauge:'<path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M13.4 10.6 17 7"/><path d="M4.9 19a9 9 0 1 1 14.2 0"/>',
   receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
@@ -667,10 +668,10 @@ try{applyTheme(localStorage.getItem("entrocar_theme")||(window.matchMedia&&match
   tests/logic.test.js bu bloğu (logic-start ile logic-end arası) okuyup Node'da test eder. */
 const APP_NAME="Entrocar";
 /* Sürüm etiketi: geri bildirim mesajına girer. Her yayında güncelleyin. */
-const APP_VERSION="0.9.3 (deneme)";
+const APP_VERSION="0.10.0 (deneme)";
 /* Geri bildirimin gideceği yer. Boşsa "Geri bildirim gönder" metni kopyalar/paylaşır. wa: ülke kodlu numara (başında + yok), email: adres. */
 const FEEDBACK={wa:"",email:""};
-const SV=3;
+const SV=4;
 const DEF_CAR="Aracım";
 const f=(n,d)=>{d=d==null?2:d;return Number(n).toLocaleString("de-CH",{minimumFractionDigits:d,maximumFractionDigits:d})};
 const p2=n=>String(n).padStart(2,"0");
@@ -689,7 +690,12 @@ function migLog(l){
 function migRem(r){
   const x={id:r.id!=null&&r.id!==""?r.id:uid(),n:String(r.n),km:Math.max(0,parseInt(r.km)||0)};
   if(isD(r.date))x.date=r.date;
+  const ev=Math.max(0,parseInt(r.ev)||0),em=Math.max(0,parseInt(r.em)||0);
+  if(ev>0||em>0){x.ev=ev;x.em=em;const lk=Math.max(0,parseInt(r.lk)||0);if(lk>0)x.lk=lk;if(isD(r.ld))x.ld=r.ld}
   return x;
+}
+function migMnt(m){
+  return {id:m.id!=null&&m.id!==""?m.id:uid(),d:m.d,km:Math.max(0,parseInt(m.km)||0),n:String(m.n).trim().slice(0,80),a:Math.max(0,Number(m.a)||0),note:String(m.note||"").slice(0,300)};
 }
 const RES=["ok","no","?"];
 function migVisit(v){
@@ -715,6 +721,7 @@ function migrate(raw){
     logs:(Array.isArray(raw.logs)?raw.logs:[]).filter(okLog).map(migLog),
     rem:(Array.isArray(raw.rem)?raw.rem:[]).filter(r=>r&&r.n).map(migRem),
     iss:(Array.isArray(raw.iss)?raw.iss:[]).filter(i=>i&&i.t).map(migIss),
+    mnt:(Array.isArray(raw.mnt)?raw.mnt:[]).filter(m=>m&&isD(m.d)&&m.n&&String(m.n).trim()).map(migMnt),
     ds:raw.ds?1:0
   };
 }
@@ -881,6 +888,50 @@ function pdfAssemble(pages,pw,ph){
   const out=new Uint8Array(len);let o=0;parts.forEach(b=>{out.set(b,o);o+=b.length});
   return out;
 }
+/* ---- Bakım defteri ve tekrarlayan hatırlatıcılar ---- */
+const PARTS=[
+  {n:"Motor yağı ve yağ filtresi",ev:10000,em:12},{n:"Hava filtresi",ev:20000,em:24},{n:"Polen (kabin) filtresi",ev:15000,em:12},
+  {n:"Yakıt filtresi (dizel/benzin)",ev:30000,em:24},{n:"Buji",ev:40000,em:48},{n:"Triger seti (kayış ve pompa)",ev:90000,em:60},
+  {n:"Antifriz (soğutma suyu)",ev:60000,em:36},{n:"Fren balatası",ev:40000,em:0},{n:"Fren hidroliği",ev:0,em:24},
+  {n:"Akü",ev:0,em:48},{n:"Lastik değişimi",ev:50000,em:0},{n:"Muayene",ev:0,em:24},{n:"Sigorta yenileme",ev:0,em:12}
+];
+function addMonths(d,n){
+  let y=+d.slice(0,4),m=+d.slice(5,7)-1+n;const day=+d.slice(8,10);
+  y+=Math.floor(m/12);m=((m%12)+12)%12;
+  return y+"-"+p2(m+1)+"-"+p2(Math.min(day,new Date(y,m+1,0).getDate()));
+}
+function remCalc(r,k,t){
+  const parts=[];let st=0,nk=0,nd="";
+  const rec=r.ev>0||r.em>0;
+  if(rec){
+    if(r.ev>0&&r.lk>0)nk=r.lk+r.ev;
+    if(r.em>0&&isD(r.ld))nd=addMonths(r.ld,r.em);
+    if(!nk&&!nd)return {parts:["Son yapıldığı girilmemiş"+(r.ev>0?" ("+f(r.ev,0)+" km aralık)":"")],st:0,nk:0,nd:"",need:1};
+  }else{nk=r.km>0?r.km:0;nd=isD(r.date)?r.date:""}
+  if(nk>0){const d=nk-k;parts.push(d<0?f(-d,0)+" km gecikti":f(d,0)+" km kaldı");if(d<0)st=2;else if(d<=2000)st=Math.max(st,1)}
+  if(nd){const dd=Math.round((new Date(nd+"T00:00:00")-new Date(t+"T00:00:00"))/864e5);parts.push(dd<0?(-dd)+" gün gecikti":dd+" gün kaldı");if(dd<0)st=2;else if(dd<=30)st=Math.max(st,1)}
+  if(rec){const a=[];if(r.ev>0)a.push(f(r.ev,0)+" km");if(r.em>0)a.push(r.em+" ay");parts.push("her "+a.join(" / "))}
+  return {parts:parts,st:st,nk:nk,nd:nd};
+}
+function mntModel(mnt,o){
+  o=o||{};const cu=o.cur||"CHF";
+  const L=mnt.slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.km||0)-(a.km||0));
+  const amt=o.amt!==false,tot=amt?L.reduce((t,m)=>t+(m.a||0),0):0,rows=[];
+  if(o.car)rows.push(["Araç",o.car]);
+  if(o.km>0)rows.push(["Son sayaç",f(o.km,0)+" km"]);
+  rows.push(["Kayıt",L.length+" bakım kaydı"+(L.length?", "+trD(L[L.length-1].d)+" – "+trD(L[0].d):"")]);
+  if(tot>0)rows.push(["Toplam",f(tot)+" "+cu]);
+  return {title:"Bakım geçmişi",car:o.car||"",rows:rows,
+    items:L.map(m=>({head:trD(m.d)+(m.km>0?" · "+f(m.km,0)+" km":""),part:m.n,sub:[amt&&m.a>0?f(m.a)+" "+cu:"",m.note].filter(Boolean).join(" · ")})),
+    fixed:(o.iss||[]).filter(i=>!i.x).reduce((a,i)=>a.concat((i.v||[]).filter(v=>v.r==="ok").map(v=>({d:v.d,km:v.km,t:i.t,p:v.p}))),[])
+      .sort((a,b)=>b.d.localeCompare(a.d)).map(x=>({head:trD(x.d)+(x.km>0?" · "+f(x.km,0)+" km":""),part:x.t,sub:x.p.length?"Değişen: "+x.p.join(", "):"Onarım yapıldı"})),
+    foot:"Bu liste araç sahibinin kayıtlarından "+APP_NAME+" ile hazırlanmıştır."};
+}
+const dayDiff=(a,b)=>Math.floor((new Date(b)-new Date(a))/864e5);
+function backupDue(lb,fs,now){
+  if(lb)return dayDiff(lb,now)>30;
+  return !!fs&&dayDiff(fs,now)>7;
+}
 /*@logic-end*/
 const today=()=>ymd(new Date());
 let S,stErr=false,hold=false;
@@ -894,11 +945,15 @@ let S,stErr=false,hold=false;
 })();
 const save=()=>{if(hold)return;try{localStorage.setItem("agd",JSON.stringify(S));stErr=false}catch(e){stErr=true}};
 save();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+const LB="entrocar_lb",FS="entrocar_fs";
+const markBk=()=>{try{localStorage.setItem(LB,new Date().toISOString())}catch(e){}try{draw()}catch(e){}};
+const realData=()=>S.logs.some(l=>!l.x)||S.rem.length>0||S.mnt.length>0||S.iss.some(i=>!i.x);
 const lastKm=()=>S.logs.reduce((m,l)=>Math.max(m,l.km||0),0);
 const srt=(a,b)=>b.d.localeCompare(a.d)||(b.km||0)-(a.km||0)||String(b.id).localeCompare(String(a.id));
 const catList=()=>{const o=CATS.slice();S.logs.forEach(l=>{if(!o.includes(l.c))o.push(l.c)});return o};
 const T0=new Date();
-let V={tab:"o",mode:"m",y:T0.getFullYear(),m:T0.getMonth(),cat:"",iss:null,sum:false,names:false},SEG=[],SH={};
+let V={hv:"r",tab:"o",mode:"m",y:T0.getFullYear(),m:T0.getMonth(),cat:"",iss:null,sum:false,names:false},SEG=[],SH={};
 const segs=()=>segsOf(S.logs);
 const agg=(from,to)=>aggOf(S.logs,SEG,from,to);
 const rng=()=>V.mode==="m"?[mk(V.y,V.m)+"-01",mk(V.y,V.m)+"-31"]:[V.y+"-01-01",V.y+"-12-31"];
@@ -1012,18 +1067,26 @@ function pLogs(){
   }
   return head+h;
 }
-function remInfo(r){
-  const k=lastKm(),parts=[];let st=0;
-  if(r.km>0){const d=r.km-k;parts.push(d<0?f(-d,0)+" km gecikti":f(d,0)+" km kaldı");if(d<0)st=2;else if(d<=1000)st=Math.max(st,1)}
-  if(r.date){const dd=Math.round((new Date(r.date+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5);parts.push(dd<0?(-dd)+" gün gecikti":dd+" gün kaldı");if(dd<0)st=2;else if(dd<=30)st=Math.max(st,1)}
-  return {parts:parts,st:st};
-}
+const remInfo=r=>remCalc(r,lastKm(),today());
 function pRem(){
-  const k=lastKm();
+  const k=lastKm(),dv=V.hv==="d";
+  const seg='<div class="seg2 wide" role="group" aria-label="Bölüm" style="margin-bottom:12px"><button data-act="rv" data-v="r" aria-pressed="'+(!dv)+'">Hatırlatıcılar</button><button data-act="rv" data-v="d" aria-pressed="'+dv+'">Bakım defteri</button></div>';
+  if(dv)return seg+pMnt();
   const list=S.rem.map(r=>({r:r,i:remInfo(r)})).sort((a,b)=>b.i.st-a.i.st);
   const head='<section class="card"><div class="tl-l">Son bilinen sayaç</div><div class="big" style="font-size:28px;margin-top:4px">'+(k?f(k,0)+"<small>km</small>":"–")+"</div></section>";
-  if(!list.length)return head+'<section class="card empty"><h2>Hatırlatma yok</h2><p>Yağ değişimi, triger, muayene gibi işleri km veya tarihe göre ekleyin. Sayacınız ilerledikçe kalan km burada güncellenir.</p><div class="row"><button class="btn pri" data-act="radd">Hatırlatma ekle</button></div></section>';
-  return head+list.map(x=>'<button class="rem s'+x.i.st+'" data-act="redit" data-id="'+esc(x.r.id)+'"><span><b>'+esc(x.r.n)+"</b><small>"+x.i.parts.join(" · ")+'</small></span><span class="chip s'+x.i.st+'">'+["Planlı","Yaklaşıyor","Gecikti"][x.i.st]+"</span></button>").join("");
+  if(!list.length)return seg+head+'<section class="card empty"><h2>Hatırlatma yok</h2><p>Motor yağı, filtreler, triger, balata, muayene gibi işleri ekleyin. Her X km veya ayda bir tekrar eden hatırlatıcılar için hazır öneriler var. Sayacınız ilerledikçe kalan km burada güncellenir.</p><div class="row"><button class="btn pri" data-act="radd">Hatırlatma ekle</button></div></section>';
+  return seg+head+list.map(x=>{const rec=x.r.ev>0||x.r.em>0;
+    return '<div class="remw"><button class="rem s'+x.i.st+'" data-act="redit" data-id="'+esc(x.r.id)+'"><span><b>'+esc(x.r.n)+"</b><small>"+x.i.parts.join(" · ")+'</small></span><span class="chip s'+x.i.st+'">'+(x.i.need?"Başlangıç yok":["Planlı","Yaklaşıyor","Gecikti"][x.i.st])+"</span></button>"
+    +(rec?'<div class="rdone"><button class="btn" data-act="rdone" data-id="'+esc(x.r.id)+'" style="min-height:36px">Yapıldı, deftere yaz</button></div>':"")+"</div>"}).join("");
+}
+function pMnt(){
+  const cu=esc(S.cur);
+  if(!S.mnt.length)return '<section class="card empty"><h2>Bakım defteri boş</h2><p>Hangi km’de hangi parça değişti, kaç para tuttu, buraya yazın. Araç satarken bu geçmişi PDF olarak alıcıya gönderebilirsiniz.</p><div class="row"><button class="btn pri" data-act="madd">Bakım ekle</button></div></section>';
+  const tot=S.mnt.reduce((t,m)=>t+m.a,0);
+  return '<section class="card"><div class="tl-l">Bakım kaydı</div><div class="big" style="font-size:28px;margin-top:4px">'+S.mnt.length+'<small>kayıt'+(tot>0?" · "+f(tot,0)+" "+cu:"")+"</small></div>"
+    +'<div class="row" style="margin-top:12px"><button class="btn pri" data-act="mpdf" style="min-height:44px">'+svg(IC.doc,18)+' PDF kaydet</button>'+(navigator.share?'<button class="btn" data-act="mpdfshare" style="min-height:44px">Paylaş</button>':"")+'</div>'
+    +'<label class="chk" for="mamt" style="margin-top:12px"><input id="mamt" type="checkbox"'+(V.mamt!==false?" checked":"")+'><span>Tutarları PDF’te göster<small>Satış için kapatın: alıcı hangi parçanın kaç km’de değiştiğini görür, ne kadar ödediğinizi görmez. PDF’e kesinleşen arıza onarımları da eklenir.</small></span></label><div id="sm" class="msg" role="status"></div></section>'
+    +S.mnt.slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.km||0)-(a.km||0)).map(m=>'<button class="rem s0" data-act="medit" data-id="'+esc(m.id)+'" style="margin-bottom:10px"><span><b>'+esc(m.n)+"</b><small>"+trD(m.d)+(m.km>0?" · "+f(m.km,0)+" km":"")+(m.a>0?" · "+f(m.a)+" "+cu:"")+(m.note?"<br>"+esc(m.note):"")+"</small></span></button>").join("");
 }
 function pEmpty(){
   return '<section class="card empty"><h2>Henüz kayıt yok</h2><p>Yakıt aldığınızda litre, tutar ve sayaç km’sini girin. Tüketim ve km başı maliyet kendiliğinden hesaplanır.</p><div class="row"><button class="btn pri" data-act="add">İlk kaydı ekle</button><button class="btn" data-act="demo">Örnek veriyle gez</button></div></section>';
@@ -1038,6 +1101,15 @@ function banner(){
   let h="";
   if(V.tab!=="a"&&S.logs.some(l=>l.x))h+='<div class="note"><span>Örnek veri gösteriliyor.</span><button class="lnk" data-act="democlr" data-lbl="Örnek verileri sil">Örnek verileri sil</button></div>';
   if(V.tab==="a"&&S.iss.some(i=>i.x))h+='<div class="note"><span>Örnek arıza dosyası gösteriliyor (Toyota Avensis LPG).</span><button class="lnk" data-act="idemoclr">Örneği sil</button></div>';
+  try{
+    if(realData()&&!localStorage.getItem(FS))localStorage.setItem(FS,new Date().toISOString());
+    if(!hold&&realData()&&backupDue(localStorage.getItem(LB),localStorage.getItem(FS),new Date().toISOString()))
+      h+='<div class="note"><span>'+(localStorage.getItem(LB)?"Son yedeğinizin üzerinden 30 günden fazla geçti.":"Henüz yedek almadınız.")+' Telefon verilerini silerse kayıtlar gider.</span><button class="lnk" data-act="set">Yedek al</button></div>';
+  }catch(e){}
+  if(V.tab==="o"&&!hold){
+    const due=S.rem.map(r=>({r:r,i:remInfo(r)})).filter(x=>x.i.st>=1&&!x.i.need).sort((a,b)=>b.i.st-a.i.st).slice(0,3);
+    due.forEach(x=>{h+='<div class="note'+(x.i.st===2?" bad":"")+'"><span><b>'+esc(x.r.n)+":</b> "+esc(x.i.parts.filter(q=>!/^her /.test(q)).slice(0,2).join(" · "))+'</span><button class="lnk" data-act="tab" data-t="h">Aç</button></div>'});
+  }
   if(hold)h+='<div class="note"><span>Kayıtlı veri okunamadı; güvenlik için değişiklikler kaydedilmiyor. Bir yedek dosyası yükleyin.</span></div>';
   if(stErr)h+='<div class="note"><span>Tarayıcı kayıtları saklayamıyor. Ayarlar bölümündeki yedek metnini kopyalayıp saklayın.</span></div>';
   return h;
@@ -1048,10 +1120,10 @@ function draw(){
   $("#bn").innerHTML=banner();
   $("#mn").innerHTML=V.tab==="h"||V.tab==="a"?"":monthNav();
   $("#pg").innerHTML=V.tab==="a"?pIss():V.tab==="h"?pRem():!S.logs.length?pEmpty():V.tab==="o"?(V.mode==="m"?pMonth():pYear()):pLogs();
-  const fab=$("#fab"),fa=V.tab==="a"?(V.sum?"":V.iss?"vadd":"iadd"):V.tab==="h"?"radd":"add";
+  const fab=$("#fab"),fa=V.tab==="a"?(V.sum?"":V.iss?"vadd":"iadd"):V.tab==="h"?(V.hv==="d"?"madd":"radd"):"add";
   fab.hidden=V.tab==="a"?(!fa||!S.iss.length):V.tab!=="h"&&!S.logs.length;
   fab.dataset.act=fa||"add";
-  fab.innerHTML=svg(IC.plus,18)+"<span>"+({vadd:"Ziyaret",iadd:"Arıza dosyası",radd:"Hatırlatma"}[fa]||"Kayıt")+"</span>";
+  fab.innerHTML=svg(IC.plus,18)+"<span>"+({vadd:"Ziyaret",iadd:"Arıza dosyası",radd:"Hatırlatma",madd:"Bakım"}[fa]||"Kayıt")+"</span>";
   $("#tabs").innerHTML=[["o","Özet",IC.gauge],["k","Kayıtlar",IC.receipt],["a","Arızalar",IC.carAlert],["h","Hatırlatma",IC.bell]].map(t=>'<button data-act="tab" data-t="'+t[0]+'"'+(V.tab===t[0]?' aria-current="page"':"")+">"+svg(t[2],22)+"<span>"+t[1]+"</span></button>").join("");
   hyd();
 }
@@ -1094,21 +1166,73 @@ function saveForm(){
 function openRem(id){
   const e=id?S.rem.find(r=>String(r.id)===String(id)):null,k=lastKm();
   SH={k:"rem",id:e?e.id:null};
+  const rec=e&&(e.ev>0||e.em>0);
   openSh('<div class="sh-h"><h2>'+(e?"Hatırlatmayı düzenle":"Yeni hatırlatma")+'</h2><button class="ib" data-act="close" aria-label="Kapat">'+svg(IC.x)+"</button></div>"
-    +'<div class="pre">'+PRE.map(p=>'<button data-act="preset" data-n="'+esc(p)+'">'+esc(p)+"</button>").join("")+"</div>"
+    +'<div class="pre">'+PARTS.map((p,i)=>'<button data-act="preset" data-i="'+i+'">'+esc(p.n)+"</button>").join("")+"</div>"
     +'<div class="fld"><label for="rn">Ne için?</label><input id="rn" maxlength="60" value="'+esc(e?e.n:"")+'"></div>'
-    +'<div class="two"><div class="fld"><label for="rk">Kaç km’de?</label><input id="rk" type="number" inputmode="numeric" min="0" step="1" value="'+(e&&e.km?e.km:"")+'" placeholder="'+(k?f(k+10000,0):"")+'"></div>'
-    +'<div class="fld"><label for="rd">Hangi tarihte?</label><input id="rd" type="date" value="'+(e&&e.date?e.date:"")+'"></div></div>'
-    +'<div class="fld"><div class="h">Km, tarih ya da ikisi birden girilebilir.</div></div>'
+    +'<h3>Tekrar eden bakım</h3>'
+    +'<div class="two"><div class="fld"><label for="re">Her kaç km’de?</label><input id="re" type="number" inputmode="numeric" min="0" step="1" value="'+(rec&&e.ev?e.ev:"")+'" placeholder="30000"></div>'
+    +'<div class="fld"><label for="rm">Her kaç ayda?</label><input id="rm" type="number" inputmode="numeric" min="0" step="1" value="'+(rec&&e.em?e.em:"")+'" placeholder="24"></div></div>'
+    +'<div class="two"><div class="fld"><label for="rl">En son kaç km’de yapıldı?</label><input id="rl" type="number" inputmode="numeric" min="0" step="1" value="'+(rec&&e.lk?e.lk:"")+'" placeholder="'+(k?f(k,0):"")+'"></div>'
+    +'<div class="fld"><label for="rld">En son hangi tarihte?</label><input id="rld" type="date" value="'+(rec&&e.ld?e.ld:"")+'"></div></div>'
+    +'<div class="fld"><div class="h">Önerilen aralıklar genel değerlerdir, düzenleyebilirsiniz. Kesin aralık için aracınızın kullanım kılavuzuna bakın.</div></div>'
+    +'<h3>Ya da tek seferlik</h3>'
+    +'<div class="two"><div class="fld"><label for="rk">Kaç km’de?</label><input id="rk" type="number" inputmode="numeric" min="0" step="1" value="'+(e&&!rec&&e.km?e.km:"")+'" placeholder="'+(k?f(k+10000,0):"")+'"></div>'
+    +'<div class="fld"><label for="rd">Hangi tarihte?</label><input id="rd" type="date" value="'+(e&&!rec&&e.date?e.date:"")+'"></div></div>'
+    +'<div class="fld"><div class="h">Üstte tekrar aralığı girdiyseniz tek seferlik kutular kullanılmaz.</div></div>'
     +'<div id="sm" class="msg" role="alert"></div><div class="acts"><button class="btn pri" data-act="rsave">Kaydet</button>'+(e?'<button class="btn dng" data-act="rdel" data-lbl="Sil">Sil</button>':"")+"</div>");
 }
 function saveRem(){
-  const n=$("#rn").value.trim(),km=parseInt($("#rk").value)||0,date=$("#rd").value;
+  const n=$("#rn").value.trim(),ev=parseInt($("#re").value)||0,em=parseInt($("#rm").value)||0,lk=parseInt($("#rl").value)||0,ld=$("#rld").value,km=parseInt($("#rk").value)||0,date=$("#rd").value;
   if(!n)return msg("Hatırlatma adını yazın.");
-  if(!(km>0)&&!date)return msg("Km veya tarih girin.");
-  const rec={id:SH.id||uid(),n:n.slice(0,60),km:km>0?km:0};if(date)rec.date=date;
-  const i=SH.id?S.rem.findIndex(r=>String(r.id)===String(SH.id)):-1;
-  if(i>=0)S.rem[i]=rec;else S.rem.push(rec);
+  const rec=ev>0||em>0;
+  if(!rec&&!(km>0)&&!date)return msg("Tekrar aralığı (km veya ay) ya da tek seferlik km/tarih girin.");
+  const r={id:SH.id||uid(),n:n.slice(0,60),km:0};
+  if(rec){r.ev=Math.max(0,ev);r.em=Math.max(0,em);if(lk>0)r.lk=lk;if(ld)r.ld=ld}
+  else{r.km=km>0?km:0;if(date)r.date=date}
+  const i=SH.id?S.rem.findIndex(x=>String(x.id)===String(SH.id)):-1;
+  if(i>=0)S.rem[i]=r;else S.rem.push(r);
+  save();closeSh();draw();
+}
+function openDone(id){
+  const r=S.rem.find(x=>String(x.id)===String(id));if(!r)return;
+  SH={k:"done",id:r.id};
+  openSh('<div class="sh-h"><h2>'+esc(r.n)+' yapıldı</h2><button class="ib" data-act="close" aria-label="Kapat">'+svg(IC.x)+"</button></div>"
+    +'<div class="two"><div class="fld"><label for="dk">Kaç km’de?</label><input id="dk" type="number" inputmode="numeric" min="0" step="1" value="'+(lastKm()||"")+'"></div>'
+    +'<div class="fld"><label for="dd">Hangi tarihte?</label><input id="dd" type="date" value="'+today()+'"></div></div>'
+    +'<div class="fld"><label for="da">Tutar ('+esc(S.cur)+')</label><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="isteğe bağlı"></div>'
+    +'<div class="fld"><label for="dn">Not</label><input id="dn" maxlength="300" placeholder="örn. marka, usta (isteğe bağlı)"></div>'
+    +'<div id="sm" class="msg" role="alert"></div><div class="acts"><button class="btn pri" data-act="dsave">Deftere yaz</button></div>');
+}
+function saveDone(){
+  const r=S.rem.find(x=>String(x.id)===String(SH.id));if(!r)return;
+  const km=parseInt($("#dk").value)||0,d=$("#dd").value;
+  if(!isD(d))return msg("Tarihi girin.");
+  if(r.ev>0&&!(km>0))return msg("Km’yi girin, sonraki bakım buna göre hesaplanır.");
+  S.mnt.push(migMnt({d:d,km:km,n:r.n,a:parseFloat($("#da").value)||0,note:$("#dn").value.trim()}));
+  if(!r.ld||d>=r.ld){if(km>0)r.lk=km;r.ld=d}
+  save();closeSh();draw();
+}
+function openMnt(id){
+  const e=id?S.mnt.find(m=>String(m.id)===String(id)):null;
+  SH={k:"mnt",id:e?e.id:null};
+  const names=[];PARTS.forEach(p=>names.push(p.n));S.rem.forEach(r=>{if(!names.includes(r.n))names.push(r.n)});
+  openSh('<div class="sh-h"><h2>'+(e?"Bakım kaydını düzenle":"Bakım ekle")+'</h2><button class="ib" data-act="close" aria-label="Kapat">'+svg(IC.x)+"</button></div>"
+    +'<div class="fld"><label for="mpn">Ne yapıldı / hangi parça?</label><input id="mpn" maxlength="80" list="mnl" value="'+esc(e?e.n:"")+'" placeholder="örn. Yakıt filtresi"><datalist id="mnl">'+names.map(n=>'<option value="'+esc(n)+'">').join("")+"</datalist></div>"
+    +'<div class="two"><div class="fld"><label for="mk">Kaç km’de?</label><input id="mk" type="number" inputmode="numeric" min="0" step="1" value="'+(e&&e.km?e.km:lastKm()||"")+'"></div>'
+    +'<div class="fld"><label for="md">Hangi tarihte?</label><input id="md" type="date" value="'+(e?e.d:today())+'"></div></div>'
+    +'<div class="fld"><label for="ma">Tutar ('+esc(S.cur)+')</label><input id="ma" type="number" inputmode="decimal" min="0" step="0.01" value="'+(e&&e.a?e.a:"")+'" placeholder="isteğe bağlı"></div>'
+    +'<div class="fld"><label for="mo">Not</label><input id="mo" maxlength="300" value="'+esc(e?e.note:"")+'" placeholder="örn. marka, usta (isteğe bağlı)"></div>'
+    +'<div id="sm" class="msg" role="alert"></div><div class="acts"><button class="btn pri" data-act="msave">Kaydet</button>'+(e?'<button class="btn dng" data-act="mdel" data-lbl="Sil">Sil</button>':"")+"</div>");
+}
+function saveMnt(){
+  const n=$("#mpn").value.trim(),km=parseInt($("#mk").value)||0,d=$("#md").value;
+  if(!n)return msg("Parçayı veya yapılan işi yazın.");
+  if(!isD(d))return msg("Tarihi girin.");
+  const m=migMnt({id:SH.id||uid(),d:d,km:km,n:n,a:parseFloat($("#ma").value)||0,note:$("#mo").value.trim()});
+  const i=SH.id?S.mnt.findIndex(x=>String(x.id)===String(SH.id)):-1;
+  if(i>=0)S.mnt[i]=m;else S.mnt.push(m);
+  S.rem.forEach(r=>{if((r.ev>0||r.em>0)&&normP(r.n)===normP(n)&&(!r.ld||d>=r.ld)){if(km>0)r.lk=km;r.ld=d}});
   save();closeSh();draw();
 }
 function openSet(){
@@ -1132,13 +1256,13 @@ function openSet(){
     +'<div class="row" style="margin-top:10px"><button class="btn" data-act="bkcopy">Metni kopyala</button><button class="btn" data-act="bkload">Metinden yükle</button></div>'
     +"<h3>Numbers veya Excel için</h3><p class=\"hint\">Tüm kayıtları tablo olarak kopyalar. Numbers’ta boş bir tabloya yapıştırın.</p>"
     +'<div class="row" style="margin-top:10px"><button class="btn" data-act="tsv">Tabloyu kopyala</button></div>'
-    +'<h3>Tehlikeli bölge</h3><p class="hint">Giderleri, hatırlatmaları, arıza dosyalarını ve fotoğrafları siler.</p><div class="row"><button class="btn dng" data-act="wipe" data-lbl="Tüm kayıtları sil">Tüm kayıtları sil</button></div>'
+    +'<h3>Tehlikeli bölge</h3><p class="hint">Giderleri, hatırlatmaları, bakım defterini, arıza dosyalarını ve fotoğrafları siler.</p><div class="row"><button class="btn dng" data-act="wipe" data-lbl="Tüm kayıtları sil">Tüm kayıtları sil</button></div>'
     +'<div id="sm" class="msg" role="status"></div><p class="hint" style="margin-top:14px">'+esc(APP_NAME)+' · sürüm '+esc(APP_VERSION)+' · veri sürümü '+SV+'</p>');
   $("#bk").value=JSON.stringify(bkObj());
   phAll().then(all=>{const u=usedPh(),L=all.filter(r=>u[r.id]),mb=L.reduce((t,r)=>t+(r.b&&r.b.size||0),0)/1048576,el=$("#phinfo");
     if(el)el.textContent=L.length?"Fotoğraflar: "+L.length+" adet, yaklaşık "+f(mb,1)+" MB. Fotoğraflı yedek yaklaşık "+f(mb*1.37,1)+" MB daha büyük olur.":"Kayıtlı fotoğraf yok; iki yedek aynı boyutta."}).catch(()=>{});
 }
-const bkObj=()=>({app:APP_NAME,sv:SV,exported:new Date().toISOString(),car:S.car,cur:S.cur,bud:S.bud,logs:S.logs,rem:S.rem,iss:S.iss,ds:S.ds});
+const bkObj=()=>({app:APP_NAME,sv:SV,exported:new Date().toISOString(),car:S.car,cur:S.cur,bud:S.bud,logs:S.logs,rem:S.rem,iss:S.iss,mnt:S.mnt,ds:S.ds});
 const bkName=ph=>APP_NAME+"-yedek-"+today()+(ph?"":"-fotografsiz")+".json";
 
 /* ---------- PDF üretimi (tarayıcıda, kütüphanesiz) ---------- */
@@ -1205,6 +1329,48 @@ async function makePdf(i,withPh){
   const pg=[];for(const c of cvs)pg.push({data:await canvasJpeg(c,0.88),w:c.width,h:c.height});
   return pdfAssemble(pg);
 }
+async function makeMntPdf(){
+  const M=PDF_M,W=PDF_W,H=PDF_H,CW=W-2*M,cvs=[],ink="#16121f",mut="#5b5568",ln="#d9d4e0";
+  let cv,x,y;
+  const page=()=>{cv=document.createElement("canvas");cv.width=W;cv.height=H;x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.textBaseline="alphabetic";y=M;cvs.push(cv)};
+  const fnt=(px,w)=>{x.font=(w||400)+" "+px+"px "+PDF_FONT};
+  const wrap=(t,mw)=>{const out=[];String(t).split("\n").forEach(par=>{let cur="";par.split(/\s+/).forEach(wd=>{if(!wd)return;const tr=cur?cur+" "+wd:wd;if(x.measureText(tr).width<=mw||!cur)cur=tr;else{out.push(cur);cur=wd}});out.push(cur)});return out};
+  const room=h=>{if(y+h>H-M-40)page()};
+  const para=(t,o)=>{o=o||{};const px=o.px||28,lh=Math.round(px*1.38);fnt(px,o.w);wrap(t,CW-(o.ind||0)).forEach(l=>{room(lh);x.fillStyle=o.c||ink;fnt(px,o.w);x.fillText(l,M+(o.ind||0),y+px);y+=lh});y+=o.after||0};
+  const kv=(k,v)=>{const px=27,lh=Math.round(px*1.38),kw=170;fnt(px,400);wrap(v,CW-kw).forEach((l,n)=>{room(lh);if(!n){fnt(px,700);x.fillStyle=mut;x.fillText(k,M,y+px)}fnt(px,400);x.fillStyle=ink;x.fillText(l,M+kw,y+px);y+=lh})};
+  const m=mntModel(S.mnt,{cur:S.cur,car:S.car,km:lastKm(),amt:V.mamt!==false,iss:S.iss});
+  page();
+  fnt(24,700);x.fillStyle=mut;x.fillText(m.title.toUpperCase(),M,y+24);y+=44;
+  para(m.car||"Araç bakım geçmişi",{px:50,w:700,after:14});
+  x.fillStyle=ink;x.fillRect(M,y,CW,4);y+=26;
+  m.rows.forEach(r=>kv(r[0],r[1]));
+  y+=18;x.fillStyle=ln;x.fillRect(M,y,CW,2);y+=26;
+  m.items.forEach(it=>{room(110);
+    para(it.part,{px:30,w:700});
+    para(it.head+(it.sub?" · "+it.sub:""),{px:25,c:mut,after:18});
+  });
+  if(m.fixed.length){y+=10;room(140);x.fillStyle=ln;x.fillRect(M,y,CW,2);y+=26;para("Çözülen arızalar",{px:32,w:700,after:8});
+    m.fixed.forEach(it=>{room(110);para(it.part,{px:30,w:700});para(it.head+" · "+it.sub,{px:25,c:mut,after:18})})}
+  y+=10;para(m.foot,{px:22,c:mut});
+  const n=cvs.length;
+  cvs.forEach((c,k)=>{const g=c.getContext("2d");g.font="400 20px "+PDF_FONT;g.fillStyle=mut;g.textAlign="right";g.fillText(APP_NAME+" · "+trD(today())+" · sayfa "+(k+1)+"/"+n,W-M,H-48)});
+  const pg=[];for(const c of cvs)pg.push({data:await canvasJpeg(c,0.88),w:c.width,h:c.height});
+  return pdfAssemble(pg);
+}
+const mpdfName=()=>APP_NAME+"-bakim-gecmisi-"+today()+".pdf";
+function mpdfRun(share){
+  msg("PDF hazırlanıyor…",true);
+  makeMntPdf().then(bytes=>{
+    const b=new Blob([bytes],{type:"application/pdf"});
+    const done=()=>msg("PDF hazır: "+mpdfName()+" ("+f(b.size/1024,0)+" KB)"+(share?"":". Telefonda İndirilenler klasörüne kaydedilir."),true);
+    if(share){
+      let file=null;try{file=new File([b],mpdfName(),{type:"application/pdf"})}catch(e){}
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:"Bakım geçmişi"}).then(done,e=>{if(!e||e.name!=="AbortError")msg("Paylaşılamadı. “PDF kaydet” düğmesini deneyin.");else msg("")});
+      msg("Bu cihaz paylaşmayı desteklemiyor, PDF dosyası indirildi.",true);
+    }
+    dlBlob(mpdfName(),b);if(!share||!(navigator.canShare))done();
+  }).catch(e=>msg("PDF hazırlanamadı: "+(e&&e.message||"bilinmeyen hata")));
+}
 const pdfName=()=>APP_NAME+"-ariza-ozeti-"+today()+".pdf";
 function pdfRun(share){
   const i=curIss();if(!i)return;
@@ -1228,7 +1394,7 @@ function dl(name,text){
 }
 function bkDownload(withPh){
   const o=bkObj();
-  const go=()=>{dl(bkName(withPh),JSON.stringify(o));msg("Yedek indirildi: "+bkName(withPh),true)};
+  const go=()=>{dl(bkName(withPh),JSON.stringify(o));markBk();msg("Yedek indirildi: "+bkName(withPh),true)};
   if(!withPh)return go();
   msg("Fotoğraflar hazırlanıyor…",true);
   phAll().then(all=>{const u=usedPh();o.photos={};return Promise.all(all.filter(r=>u[r.id]).map(r=>b2u(r.b).then(x=>{o.photos[r.id]=x})))})
@@ -1239,6 +1405,7 @@ function bkImport(o){
   const ids=Object.keys(ph);let bad=0;
   return Promise.all(ids.map(id=>{try{return phPut({id:id,b:u2b(ph[id]),t:Date.now()})}catch(e){bad++;return null}})).catch(()=>{bad=ids.length}).then(()=>{
     if(keepIss)r.iss=S.iss;
+    if(!Array.isArray(o.mnt))r.mnt=S.mnt;
     r.ds=1;S=r;hold=false;save();V.iss=null;V.sum=false;
     return phAll().catch(()=>[]).then(all=>{
       const have={};all.forEach(x=>{have[x.id]=1});
@@ -1478,7 +1645,19 @@ document.addEventListener("click",e=>{
     if(!arm(t,"Silmek için tekrar dokunun"))return;
     S.logs=S.logs.filter(l=>String(l.id)!==String(SH.id));save();closeSh();draw();
   }
-  else if(a==="preset"){$("#rn").value=D.n}
+  else if(a==="preset"){const p=PARTS[+D.i];if(p){$("#rn").value=p.n;$("#re").value=p.ev||"";$("#rm").value=p.em||""}}
+  else if(a==="rv"){V.hv=D.v;draw()}
+  else if(a==="rdone")openDone(D.id);
+  else if(a==="dsave")saveDone();
+  else if(a==="madd")openMnt();
+  else if(a==="medit")openMnt(D.id);
+  else if(a==="msave")saveMnt();
+  else if(a==="mdel"){
+    if(!arm(t,"Silmek için tekrar dokunun"))return;
+    S.mnt=S.mnt.filter(m=>String(m.id)!==String(SH.id));save();closeSh();draw();
+  }
+  else if(a==="mpdf")mpdfRun(false);
+  else if(a==="mpdfshare")mpdfRun(true);
   else if(a==="rsave")saveRem();
   else if(a==="rdel"){
     if(!arm(t,"Silmek için tekrar dokunun"))return;
@@ -1488,7 +1667,7 @@ document.addEventListener("click",e=>{
     S.car=$("#sc").value.trim().slice(0,50)||S.car;S.cur=$("#su").value.trim().slice(0,5)||"CHF";S.bud=Math.max(0,parseFloat($("#sb").value)||0);
     save();closeSh();draw();
   }
-  else if(a==="bkcopy")copy($("#bk").value).then(ok=>msg(ok?"Yedek kopyalandı.":"Kopyalanamadı. Metni elle seçip kopyalayın.",ok));
+  else if(a==="bkcopy")copy($("#bk").value).then(ok=>(ok&&markBk(),msg(ok?"Yedek kopyalandı.":"Kopyalanamadı. Metni elle seçip kopyalayın.",ok)));
   else if(a==="bkload"){
     let o;try{o=JSON.parse($("#bk").value);migrate(o)}catch(x){return msg("Yedek metni okunamadı. Metnin tamamını yapıştırdığınızdan emin olun."+(x&&/sürüm/.test(x.message)?" ("+x.message+")":""))}
     bkImport(o).catch(()=>msg("Yedek yüklenemedi."));
@@ -1496,7 +1675,7 @@ document.addEventListener("click",e=>{
   else if(a==="tsv")copy(tsv()).then(ok=>msg(ok?"Tablo kopyalandı. Numbers’a yapıştırabilirsiniz.":"Kopyalanamadı.",ok));
   else if(a==="wipe"){
     if(!arm(t,"Emin misiniz? Tekrar dokunun"))return;
-    S.logs=[];S.rem=[];S.iss=[];V.iss=null;V.sum=false;save();phGc();closeSh();draw();
+    S.logs=[];S.rem=[];S.iss=[];S.mnt=[];V.iss=null;V.sum=false;save();phGc();closeSh();draw();
   }
   else if(a==="demo"){S.logs=S.logs.concat(sample());save();const n=new Date();V.y=n.getFullYear();V.m=n.getMonth();V.tab="o";draw()}
   else if(a==="bkdl")bkDownload(D.ph==="1");
@@ -1550,6 +1729,7 @@ document.addEventListener("change",e=>{
   if(e.target.id==="fd")SH.dt=true;
   if(e.target.id==="snm"){V.names=e.target.checked;draw()}
   if(e.target.id==="pph"){V.pdfph=e.target.checked}
+  if(e.target.id==="mamt"){V.mamt=e.target.checked}
   if(e.target.id==="vphf"||e.target.id==="vinvf")addPhotos(e.target);
   if(e.target.id==="bkf"){
     const fl=e.target.files&&e.target.files[0];e.target.value="";if(!fl)return;
