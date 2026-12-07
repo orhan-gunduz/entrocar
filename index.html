@@ -668,7 +668,7 @@ try{applyTheme(localStorage.getItem("entrocar_theme")||(window.matchMedia&&match
   tests/logic.test.js bu bloğu (logic-start ile logic-end arası) okuyup Node'da test eder. */
 const APP_NAME="Entrocar";
 /* Sürüm etiketi: geri bildirim mesajına girer. Her yayında güncelleyin. */
-const APP_VERSION="0.10.0 (deneme)";
+const APP_VERSION="0.11.0 (deneme)";
 /* Geri bildirimin gideceği yer. Boşsa "Geri bildirim gönder" metni kopyalar/paylaşır. wa: ülke kodlu numara (başında + yok), email: adres. */
 const FEEDBACK={wa:"",email:""};
 const SV=4;
@@ -691,8 +691,15 @@ function migRem(r){
   const x={id:r.id!=null&&r.id!==""?r.id:uid(),n:String(r.n),km:Math.max(0,parseInt(r.km)||0)};
   if(isD(r.date))x.date=r.date;
   const ev=Math.max(0,parseInt(r.ev)||0),em=Math.max(0,parseInt(r.em)||0);
+  if(r.nt)x.nt=String(r.nt).slice(0,300);
   if(ev>0||em>0){x.ev=ev;x.em=em;const lk=Math.max(0,parseInt(r.lk)||0);if(lk>0)x.lk=lk;if(isD(r.ld))x.ld=r.ld}
   return x;
+}
+const FUELS=["benzin","dizel","lpg","hibrit","elektrik"];
+function migVeh(v){
+  if(!v||typeof v!=="object")return null;
+  const ft=FUELS.includes(v.ft)?v.ft:"benzin";
+  return {mk:String(v.mk||"").slice(0,40),md:String(v.md||"").slice(0,60),ft:ft,km:Math.max(0,parseInt(v.km)||0),tm:["k","z","?"].includes(v.tm)?v.tm:"?"};
 }
 function migMnt(m){
   return {id:m.id!=null&&m.id!==""?m.id:uid(),d:m.d,km:Math.max(0,parseInt(m.km)||0),n:String(m.n).trim().slice(0,80),a:Math.max(0,Number(m.a)||0),note:String(m.note||"").slice(0,300)};
@@ -722,6 +729,7 @@ function migrate(raw){
     rem:(Array.isArray(raw.rem)?raw.rem:[]).filter(r=>r&&r.n).map(migRem),
     iss:(Array.isArray(raw.iss)?raw.iss:[]).filter(i=>i&&i.t).map(migIss),
     mnt:(Array.isArray(raw.mnt)?raw.mnt:[]).filter(m=>m&&isD(m.d)&&m.n&&String(m.n).trim()).map(migMnt),
+    veh:migVeh(raw.veh),
     ds:raw.ds?1:0
   };
 }
@@ -927,6 +935,50 @@ function mntModel(mnt,o){
       .sort((a,b)=>b.d.localeCompare(a.d)).map(x=>({head:trD(x.d)+(x.km>0?" · "+f(x.km,0)+" km":""),part:x.t,sub:x.p.length?"Değişen: "+x.p.join(", "):"Onarım yapıldı"})),
     foot:"Bu liste araç sahibinin kayıtlarından "+APP_NAME+" ile hazırlanmıştır."};
 }
+const GEN_NT="Genel tahmin. Üretici önerisi için aracınızın kullanım kılavuzuna bakın.";
+const BRANDS=["Audi","BMW","Chevrolet","Citroën","Dacia","Fiat","Ford","Honda","Hyundai","Kia","Mazda","Mercedes-Benz","MG","Mitsubishi","Nissan","Opel","Peugeot","Renault","Seat","Škoda","Suzuki","Tesla","Togg","Toyota","Volkswagen","Volvo"];
+const brandKey=t=>String(t||"").toLocaleLowerCase("tr-TR").replace(/[^a-zğüşıöç0-9]/g,"");
+const FUEL_LAB={benzin:"Benzin",dizel:"Dizel",lpg:"LPG",hibrit:"Hibrit",elektrik:"Elektrik"};
+function defTm(mk,ft){
+  if(ft==="elektrik")return "-";
+  return /^(bmw|mercedes|tesla)/.test(brandKey(mk))?"z":"?";
+}
+/* Hazır bakım planı: yakıt türüne göre genel aralıklar; üretici bazında yalnızca emin olunan değerler. */
+function planFor(v){
+  const ft=v.ft,b=brandKey(v.mk),out=[],add=(n,ev,em,nt)=>out.push({n:n,ev:ev,em:em,nt:nt||GEN_NT});
+  if(ft==="elektrik"){
+    add("Polen (kabin) filtresi",15000,12);
+    add("Fren hidroliği",0,24);
+    add("Soğutma sıvısı (batarya ve güç elektroniği)",100000,60,"Batarya ve güç elektroniği soğutma devresi. Aralık üreticiye göre çok değişir. "+GEN_NT);
+    add("Fren balatası kontrolü",60000,0,"Elektrikli araçlarda yavaşlamanın çoğu motorla olduğu için balata genelde uzun dayanır. Disk ve balatayı yine de kontrol ettirin. "+GEN_NT);
+    add("Lastik rotasyonu",10000,12);
+    add("Lastik değişimi",50000,0);
+    add("12V yardımcı akü",0,48,"Elektrikli araçta da 12 volt bir akü vardır, ömrü sınırlıdır. "+GEN_NT);
+    add("Batarya sağlığı kontrolü",0,12,"Yılda bir servis veya araç uygulamasından batarya sağlığına (SoH) bakın. Sürekli hızlı şarj yerine, mümkünse %20 ile %80 arasında şarj etmek ömrü uzatır. "+GEN_NT);
+  }else{
+    const diz=ft==="dizel";
+    add("Motor yağı ve yağ filtresi",diz?15000:10000,12);
+    add("Hava filtresi",20000,24);
+    add("Polen (kabin) filtresi",15000,12);
+    if(diz)add("Yakıt filtresi (mazot)",30000,24);
+    if(ft==="lpg")add("LPG filtresi ve sistem bakımı",15000,12,"LPG sistem bakımı kurulumu yapan servise göre değişir. "+GEN_NT);
+    if(!diz)add("Buji",ft==="lpg"?40000:60000,ft==="lpg"?36:48,"LPG'li araçlarda buji ömrü daha kısadır. "+GEN_NT);
+    if(v.tm!=="z"){
+      const ren=diz&&/^(renault|dacia)/.test(b);
+      add("Triger seti (kayış ve pompa)",ren?150000:100000,60,
+        ren?"Renault ve Dacia dizel motorlarda yaygın öneri 150.000 km civarıdır, eski motorlarda daha erken olabilir. "+GEN_NT
+           :"Triger aralığı motora göre 60.000 ile 240.000 km arasında değişir. Kayışlı mı zincirli mi olduğunu ve aralığı kılavuzdan doğrulayın. Kayış kopması motoru bozar.");
+    }
+    add("Antifriz (soğutma suyu)",60000,48);
+    add("Fren balatası",40000,0);
+    add("Fren hidroliği",0,24);
+    add("Akü",0,48);
+    add("Lastik değişimi",50000,0);
+  }
+  add("Muayene",0,24,"Yasal muayene tarihine göre ayarlayın.");
+  add("Sigorta yenileme",0,12,"Poliçe bitiş tarihine göre ayarlayın.");
+  return out;
+}
 const dayDiff=(a,b)=>Math.floor((new Date(b)-new Date(a))/864e5);
 function backupDue(lb,fs,now){
   if(lb)return dayDiff(lb,now)>30;
@@ -949,7 +1001,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 const LB="entrocar_lb",FS="entrocar_fs";
 const markBk=()=>{try{localStorage.setItem(LB,new Date().toISOString())}catch(e){}try{draw()}catch(e){}};
 const realData=()=>S.logs.some(l=>!l.x)||S.rem.length>0||S.mnt.length>0||S.iss.some(i=>!i.x);
-const lastKm=()=>S.logs.reduce((m,l)=>Math.max(m,l.km||0),0);
+const lastKm=()=>S.logs.reduce((m,l)=>Math.max(m,l.km||0),S.veh&&S.veh.km||0);
 const srt=(a,b)=>b.d.localeCompare(a.d)||(b.km||0)-(a.km||0)||String(b.id).localeCompare(String(a.id));
 const catList=()=>{const o=CATS.slice();S.logs.forEach(l=>{if(!o.includes(l.c))o.push(l.c)});return o};
 const T0=new Date();
@@ -1074,7 +1126,7 @@ function pRem(){
   if(dv)return seg+pMnt();
   const list=S.rem.map(r=>({r:r,i:remInfo(r)})).sort((a,b)=>b.i.st-a.i.st);
   const head='<section class="card"><div class="tl-l">Son bilinen sayaç</div><div class="big" style="font-size:28px;margin-top:4px">'+(k?f(k,0)+"<small>km</small>":"–")+"</div></section>";
-  if(!list.length)return seg+head+'<section class="card empty"><h2>Hatırlatma yok</h2><p>Motor yağı, filtreler, triger, balata, muayene gibi işleri ekleyin. Her X km veya ayda bir tekrar eden hatırlatıcılar için hazır öneriler var. Sayacınız ilerledikçe kalan km burada güncellenir.</p><div class="row"><button class="btn pri" data-act="radd">Hatırlatma ekle</button></div></section>';
+  if(!list.length)return seg+head+'<section class="card empty"><h2>Hatırlatma yok</h2><p>Motor yağı, filtreler, triger, balata, muayene gibi işleri ekleyin. Her X km veya ayda bir tekrar eden hatırlatıcılar için hazır öneriler var. Sayacınız ilerledikçe kalan km burada güncellenir.</p><div class="row"><button class="btn pri" data-act="veh">Aracıma göre plan oluştur</button><button class="btn" data-act="radd">Elle ekle</button></div></section>';
   return seg+head+list.map(x=>{const rec=x.r.ev>0||x.r.em>0;
     return '<div class="remw"><button class="rem s'+x.i.st+'" data-act="redit" data-id="'+esc(x.r.id)+'"><span><b>'+esc(x.r.n)+"</b><small>"+x.i.parts.join(" · ")+'</small></span><span class="chip s'+x.i.st+'">'+(x.i.need?"Başlangıç yok":["Planlı","Yaklaşıyor","Gecikti"][x.i.st])+"</span></button>"
     +(rec?'<div class="rdone"><button class="btn" data-act="rdone" data-id="'+esc(x.r.id)+'" style="min-height:36px">Yapıldı, deftere yaz</button></div>':"")+"</div>"}).join("");
@@ -1170,6 +1222,7 @@ function openRem(id){
   openSh('<div class="sh-h"><h2>'+(e?"Hatırlatmayı düzenle":"Yeni hatırlatma")+'</h2><button class="ib" data-act="close" aria-label="Kapat">'+svg(IC.x)+"</button></div>"
     +'<div class="pre">'+PARTS.map((p,i)=>'<button data-act="preset" data-i="'+i+'">'+esc(p.n)+"</button>").join("")+"</div>"
     +'<div class="fld"><label for="rn">Ne için?</label><input id="rn" maxlength="60" value="'+esc(e?e.n:"")+'"></div>'
+    +(e&&e.nt?'<p class="hint">'+esc(e.nt)+"</p>":"")
     +'<h3>Tekrar eden bakım</h3>'
     +'<div class="two"><div class="fld"><label for="re">Her kaç km’de?</label><input id="re" type="number" inputmode="numeric" min="0" step="1" value="'+(rec&&e.ev?e.ev:"")+'" placeholder="30000"></div>'
     +'<div class="fld"><label for="rm">Her kaç ayda?</label><input id="rm" type="number" inputmode="numeric" min="0" step="1" value="'+(rec&&e.em?e.em:"")+'" placeholder="24"></div></div>'
@@ -1187,7 +1240,8 @@ function saveRem(){
   if(!n)return msg("Hatırlatma adını yazın.");
   const rec=ev>0||em>0;
   if(!rec&&!(km>0)&&!date)return msg("Tekrar aralığı (km veya ay) ya da tek seferlik km/tarih girin.");
-  const r={id:SH.id||uid(),n:n.slice(0,60),km:0};
+  const old=SH.id?S.rem.find(x=>String(x.id)===String(SH.id)):null;
+  const r={id:SH.id||uid(),n:n.slice(0,60),km:0};if(old&&old.nt)r.nt=old.nt;
   if(rec){r.ev=Math.max(0,ev);r.em=Math.max(0,em);if(lk>0)r.lk=lk;if(ld)r.ld=ld}
   else{r.km=km>0?km:0;if(date)r.date=date}
   const i=SH.id?S.rem.findIndex(x=>String(x.id)===String(SH.id)):-1;
@@ -1235,6 +1289,51 @@ function saveMnt(){
   S.rem.forEach(r=>{if((r.ev>0||r.em>0)&&normP(r.n)===normP(n)&&(!r.ld||d>=r.ld)){if(km>0)r.lk=km;r.ld=d}});
   save();closeSh();draw();
 }
+function openVeh(auto){
+  const v=S.veh||{mk:"",md:"",ft:"benzin",km:lastKm()||0,tm:"?"};
+  SH={k:"veh",ft:v.ft};
+  openSh('<div class="sh-h"><h2>'+(auto?"Hoş geldiniz":"Araç ve bakım planı")+'</h2><button class="ib" data-act="close" aria-label="Kapat">'+svg(IC.x)+"</button></div>"
+    +'<p class="hint">Aracınızı seçin, uygulama yakıt türüne göre hazır bir bakım hatırlatıcı listesi çıkarsın. Aralıkları sonra istediğiniz gibi değiştirebilirsiniz.</p>'
+    +'<div class="two"><div class="fld"><label for="vmk">Marka</label><input id="vmk" maxlength="40" list="vmkl" value="'+esc(v.mk)+'" placeholder="Toyota"><datalist id="vmkl">'+BRANDS.map(b=>'<option value="'+esc(b)+'">').join("")+'</datalist></div>'
+    +'<div class="fld"><label for="vmd">Model ve motor</label><input id="vmd" maxlength="60" value="'+esc(v.md)+'" placeholder="Corolla 1.6"></div></div>'
+    +'<div class="fld"><label>Yakıt türü</label><div class="seg2 wide" role="group" aria-label="Yakıt türü" id="vft">'+FUELS.map(f2=>'<button data-act="vft" data-f="'+f2+'" aria-pressed="'+(f2===v.ft)+'" style="padding:10px 2px;font-size:13px">'+FUEL_LAB[f2]+"</button>").join("")+"</div></div>"
+    +'<div class="two"><div class="fld"><label for="vkm">Şu anki km</label><input id="vkm" type="number" inputmode="numeric" min="0" step="1" value="'+(v.km||"")+'" placeholder="230000"></div>'
+    +'<div class="fld" id="vtmf"'+(v.ft==="elektrik"?" hidden":"")+'><label for="vtm">Triger</label><select id="vtm"><option value="?"'+(v.tm==="?"?" selected":"")+'>Bilmiyorum</option><option value="k"'+(v.tm==="k"?" selected":"")+'>Kayışlı</option><option value="z"'+(v.tm==="z"?" selected":"")+'>Zincirli</option></select></div></div>'
+    +'<div id="sm" class="msg" role="alert"></div><div class="acts"><button class="btn pri" data-act="vnext">Planı göster</button>'+(auto?'<button class="btn" data-act="close">Şimdilik atla</button>':"")+"</div>");
+}
+function vehForm(){
+  return {mk:$("#vmk").value.trim(),md:$("#vmd").value.trim(),ft:SH.ft,km:parseInt($("#vkm").value)||0,tm:SH.ft==="elektrik"?"-":$("#vtm").value};
+}
+function openPlan(){
+  const v=vehForm();
+  if(!v.mk&&!v.md)return msg("Marka veya modeli yazın.");
+  if(!(v.km>0))return msg("Şu anki km’yi girin, hatırlatıcılar buna göre başlar.");
+  if(v.tm==="-")v.tm="?";
+  const plan=planFor(v);
+  SH={k:"plan",v:v,plan:plan};
+  openSh('<div class="sh-h"><h2>'+esc((v.mk+" "+v.md).trim())+" · "+FUEL_LAB[v.ft]+'</h2><button class="ib" data-act="close" aria-label="Kapat">'+svg(IC.x)+"</button></div>"
+    +'<p class="hint">Hazır bakım planı. Aracın bir parçayı en son ne zaman yaptığını biliyorsanız yanına yazın, bilmiyorsanız boş bırakın, hatırlatıcı bugünden başlasın. İstemediğinizin işaretini kaldırın. Aralıklar genel tahmindir, üretici önerisi için kullanım kılavuzuna bakın.</p>'
+    +plan.map((x,i)=>'<div class="fld" style="border-top:1px solid var(--ln);padding-top:10px"><label class="chk" for="pc'+i+'" style="margin:0"><input id="pc'+i+'" type="checkbox" checked><span><b>'+esc(x.n)+"</b><small>her "+(x.ev>0?f(x.ev,0)+" km":"")+(x.ev>0&&x.em>0?" / ":"")+(x.em>0?x.em+" ay":"")+"</small></span></label>"
+      +(x.ev>0?'<input id="pk'+i+'" type="number" inputmode="numeric" min="0" step="1" placeholder="En son kaç km’de yapıldı? (isteğe bağlı)" aria-label="'+esc(x.n)+' son yapıldığı km">'
+              :'<input id="pd'+i+'" type="date" aria-label="'+esc(x.n)+' son yapıldığı tarih" title="En son yapıldığı tarih (isteğe bağlı)">')
+      +'<div class="h">'+esc(x.nt)+"</div></div>").join("")
+    +'<div id="sm" class="msg" role="alert"></div><div class="acts"><button class="btn pri" data-act="vmake">Hatırlatıcıları oluştur</button><button class="btn" data-act="vback">Geri</button></div>');
+}
+function makePlan(){
+  const v=SH.v,plan=SH.plan,k=v.km,t=today();let n=0,skip=0;
+  plan.forEach((x,i)=>{
+    if(!$("#pc"+i).checked)return;
+    if(S.rem.some(r=>normP(r.n)===normP(x.n))){skip++;return}
+    const r={id:uid(),n:x.n,km:0,nt:x.nt};
+    if(x.ev>0){r.ev=x.ev;r.em=x.em;const lk=parseInt($("#pk"+i).value)||0;
+      if(lk>0)r.lk=Math.min(lk,k);else{r.lk=k;r.ld=t}}
+    else{r.ev=0;r.em=x.em;const d=$("#pd"+i).value;r.ld=isD(d)?d:t}
+    S.rem.push(migRem(r));n++;
+  });
+  S.veh={mk:v.mk,md:v.md,ft:v.ft,km:v.km,tm:v.tm};
+  const nm=(v.mk+" "+v.md).trim();if(nm&&(!S.car||S.car===DEF_CAR))S.car=nm.slice(0,50);
+  save();closeSh();V.tab="h";V.hv="r";draw();
+}
 function openSet(){
   SH={k:"set"};
   openSh('<div class="sh-h"><h2>Ayarlar</h2><button class="ib" data-act="close" aria-label="Kapat">'+svg(IC.x)+"</button></div>"
@@ -1242,6 +1341,7 @@ function openSet(){
     +'<div class="two"><div class="fld"><label for="su">Para birimi</label><input id="su" maxlength="5" value="'+esc(S.cur)+'"></div>'
     +'<div class="fld"><label for="sb">Aylık bütçe</label><input id="sb" type="number" inputmode="decimal" min="0" step="1" value="'+(S.bud||"")+'" placeholder="isteğe bağlı"></div></div>'
     +'<div class="acts"><button class="btn pri" data-act="setsave">Kaydet</button></div>'
+    +'<h3>Araç ve bakım planı</h3><p class="hint">'+(S.veh?esc((S.veh.mk+" "+S.veh.md).trim())+" · "+FUEL_LAB[S.veh.ft]+". ":"")+'Marka, model ve yakıt türüne göre hazır bakım hatırlatıcıları oluşturur. Mevcut hatırlatıcılarınıza dokunmaz.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="veh">'+(S.veh?"Araç bilgilerini düzenle":"Bakım planı oluştur")+'</button></div>'
     +'<h3>Ana ekrana ekle</h3><p class="hint">Uygulamayı telefonunuzun ana ekranına koyarsanız normal bir uygulama gibi açılır ve internet olmadan da çalışır.</p>'
     +'<div class="row" style="margin-top:10px">'+(INST.ev?'<button class="btn pri" data-act="inst">Ana ekrana ekle</button>':"")+'</div>'
     +'<p class="hint" style="margin-top:8px">Android (Chrome): sağ üstteki ⋮ menüsü › “Ana ekrana ekle” veya “Uygulamayı yükle”.<br>iPhone (Safari): alttaki Paylaş düğmesi › “Ana Ekrana Ekle”.</p>'
@@ -1262,7 +1362,7 @@ function openSet(){
   phAll().then(all=>{const u=usedPh(),L=all.filter(r=>u[r.id]),mb=L.reduce((t,r)=>t+(r.b&&r.b.size||0),0)/1048576,el=$("#phinfo");
     if(el)el.textContent=L.length?"Fotoğraflar: "+L.length+" adet, yaklaşık "+f(mb,1)+" MB. Fotoğraflı yedek yaklaşık "+f(mb*1.37,1)+" MB daha büyük olur.":"Kayıtlı fotoğraf yok; iki yedek aynı boyutta."}).catch(()=>{});
 }
-const bkObj=()=>({app:APP_NAME,sv:SV,exported:new Date().toISOString(),car:S.car,cur:S.cur,bud:S.bud,logs:S.logs,rem:S.rem,iss:S.iss,mnt:S.mnt,ds:S.ds});
+const bkObj=()=>({app:APP_NAME,sv:SV,exported:new Date().toISOString(),car:S.car,cur:S.cur,bud:S.bud,logs:S.logs,rem:S.rem,iss:S.iss,mnt:S.mnt,veh:S.veh,ds:S.ds});
 const bkName=ph=>APP_NAME+"-yedek-"+today()+(ph?"":"-fotografsiz")+".json";
 
 /* ---------- PDF üretimi (tarayıcıda, kütüphanesiz) ---------- */
@@ -1406,6 +1506,7 @@ function bkImport(o){
   return Promise.all(ids.map(id=>{try{return phPut({id:id,b:u2b(ph[id]),t:Date.now()})}catch(e){bad++;return null}})).catch(()=>{bad=ids.length}).then(()=>{
     if(keepIss)r.iss=S.iss;
     if(!Array.isArray(o.mnt))r.mnt=S.mnt;
+    if(!o.veh)r.veh=S.veh;
     r.ds=1;S=r;hold=false;save();V.iss=null;V.sum=false;
     return phAll().catch(()=>[]).then(all=>{
       const have={};all.forEach(x=>{have[x.id]=1});
@@ -1646,6 +1747,11 @@ document.addEventListener("click",e=>{
     S.logs=S.logs.filter(l=>String(l.id)!==String(SH.id));save();closeSh();draw();
   }
   else if(a==="preset"){const p=PARTS[+D.i];if(p){$("#rn").value=p.n;$("#re").value=p.ev||"";$("#rm").value=p.em||""}}
+  else if(a==="veh")openVeh();
+  else if(a==="vft"){SH.ft=D.f;document.querySelectorAll('#vft [data-act="vft"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.f===SH.ft)));$("#vtmf").hidden=SH.ft==="elektrik"}
+  else if(a==="vnext")openPlan();
+  else if(a==="vback"){const v=SH.v;S.veh=S.veh||null;openVeh();$("#vmk").value=v.mk;$("#vmd").value=v.md;$("#vkm").value=v.km;$("#vtm").value=v.tm;SH.ft=v.ft;document.querySelectorAll('#vft [data-act="vft"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.f===SH.ft)));$("#vtmf").hidden=SH.ft==="elektrik"}
+  else if(a==="vmake")makePlan();
   else if(a==="rv"){V.hv=D.v;draw()}
   else if(a==="rdone")openDone(D.id);
   else if(a==="dsave")saveDone();
@@ -1675,7 +1781,7 @@ document.addEventListener("click",e=>{
   else if(a==="tsv")copy(tsv()).then(ok=>msg(ok?"Tablo kopyalandı. Numbers’a yapıştırabilirsiniz.":"Kopyalanamadı.",ok));
   else if(a==="wipe"){
     if(!arm(t,"Emin misiniz? Tekrar dokunun"))return;
-    S.logs=[];S.rem=[];S.iss=[];S.mnt=[];V.iss=null;V.sum=false;save();phGc();closeSh();draw();
+    S.logs=[];S.rem=[];S.iss=[];S.mnt=[];S.veh=null;V.iss=null;V.sum=false;save();phGc();closeSh();draw();
   }
   else if(a==="demo"){S.logs=S.logs.concat(sample());save();const n=new Date();V.y=n.getFullYear();V.m=n.getMonth();V.tab="o";draw()}
   else if(a==="bkdl")bkDownload(D.ph==="1");
@@ -1739,6 +1845,7 @@ document.addEventListener("change",e=>{
   }
 });
 document.addEventListener("input",e=>{
+  if(e.target.id==="vmk"&&SH.k==="veh"&&$("#vtm").value==="?"&&defTm(e.target.value,SH.ft)==="z")$("#vtm").value="z";
   if(e.target.id==="fa"||e.target.id==="fl")priceHint();
   if(e.target.id==="fd")SH.dt=true;
 });
@@ -1747,6 +1854,7 @@ document.title=APP_NAME;$("#appn").textContent=APP_NAME;
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 $("#setb").innerHTML=svg(IC.set,18);
 draw();
+try{if(!realData()&&!S.veh&&!hold&&!localStorage.getItem("entrocar_sd")){localStorage.setItem("entrocar_sd","1");openVeh(true)}}catch(e){}
 })();
 </script>
 </body>
