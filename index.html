@@ -616,9 +616,50 @@ bdi[dir=ltr]{unicode-bidi:isolate}
 .stn-go{color:var(--mu);display:grid;place-items:center}
 [dir=rtl] .stn-go svg{transform:scaleX(-1)}
 #stnm:empty{display:none}
+/* ---- Çizimler ve mikro animasyonlar ---- */
+.ilw{display:flex;justify-content:center;margin:0 0 4px}
+.il{width:132px;height:auto;overflow:visible}
+.il .st{fill:none;stroke:var(--mu);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.il .st.ac{stroke:url(#ilg)}
+.il .fl{fill:url(#ilg)}
+.il .sf{fill:var(--sf2);stroke:var(--ln);stroke-width:2}
+.il .rd{stroke-dasharray:6 8;animation:ilrd 1.2s linear infinite}
+.il .dr{animation:ildrop 2s ease-in infinite}
+.il .gl{animation:ilglow 1.8s ease-in-out infinite}.il .g2{animation-delay:.3s}.il .g3{animation-delay:.6s}
+.il .bz{animation:ilglow 2.4s ease-in-out infinite}
+.il .bl{transform-box:fill-box;transform-origin:50% 8%;animation:ilbell 3.2s ease-in-out infinite}
+.il .pg{animation:ilglow 1.6s ease-in-out infinite}
+.il .ky{transform-box:fill-box;transform-origin:30% 50%;animation:ilsway 4s ease-in-out infinite}
+.il .sp{animation:ilglow 2.2s ease-in-out infinite}
+.il .ck2{stroke-dasharray:1;stroke-dashoffset:1;animation:ilchk .7s .3s ease-out forwards}
+.il.flip{width:150px}
+[dir=rtl] .il.flip{transform:scaleX(-1)}
+.tk .liq{animation:ilfill 1.3s ease-out both}
+.tk .liq.b{transform-box:fill-box;transform-origin:0 50%;animation:ilbat 1.3s ease-out both}
+.okf{position:fixed;inset:0;z-index:60;display:grid;place-items:center;pointer-events:none;animation:ilfade 1.5s ease both}
+.okc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border-radius:50%;background:var(--sf);box-shadow:var(--sh-md,0 8px 30px rgba(30,27,75,.25));animation:ilpop .45s cubic-bezier(.2,1.4,.4,1) both}
+.okc .rg{stroke:url(#ilg);stroke-width:4;stroke-dasharray:1;stroke-dashoffset:1;animation:ilchk .5s ease-out forwards}
+.okc .ck{stroke:var(--ac);stroke-width:5;stroke-dasharray:1;stroke-dashoffset:1;animation:ilchk .4s .35s ease-out forwards}
+.okt{color:var(--ac);display:flex}
+@keyframes ilrd{to{stroke-dashoffset:-28}}
+@keyframes ildrop{0%{transform:translateY(-6px);opacity:0}25%{opacity:1}100%{transform:translateY(14px);opacity:0}}
+@keyframes ilglow{50%{opacity:.3}}
+@keyframes ilbell{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(11deg)}20%{transform:rotate(-9deg)}30%{transform:rotate(6deg)}40%{transform:rotate(-3deg)}}
+@keyframes ilsway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes ilchk{to{stroke-dashoffset:0}}
+@keyframes ilfill{from{transform:translateY(60%)}to{transform:translateY(-12%)}}
+@keyframes ilbat{from{transform:scaleX(.1)}to{transform:scaleX(1)}}
+@keyframes ilpop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes ilfade{0%,75%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .il *,.tk *,.okf,.okc,.okc *{animation:none!important}
+  .il .ck2,.okc .rg,.okc .ck{stroke-dashoffset:0!important}
+  .il .rd{stroke-dasharray:none}
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><clipPath id="ilcp"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></clipPath><linearGradient id="ilg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ac)"/><stop offset="1" style="stop-color:var(--ac2)"/></linearGradient></defs></svg>
 <div class="wrap">
   <header class="top">
     <div class="brand">
@@ -680,6 +721,24 @@ const IC={
 };
 const svg=(p,s)=>'<svg width="'+(s||20)+'" height="'+(s||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
 const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---- Sade çizimler ve mikro animasyonlar: yalnızca satır içi SVG + CSS @keyframes, renkler tema değişkenlerinden ---- */
+const ILL={
+  road:()=>'<svg class="il" viewBox="0 0 120 80" aria-hidden="true"><path class="sf" d="M8 74 46 12h28l38 62z"/><path class="st rd" d="M60 74V12"/><g class="st ac" transform="translate(86 4) scale(1.4)">'+IC.pump+'</g><path class="fl dr" d="M104 38c0 0-4 5-4 8a4 4 0 0 0 8 0c0-3-4-8-4-8z"/></svg>',
+  plug:()=>'<svg class="il" viewBox="0 0 120 80" aria-hidden="true"><rect class="sf" x="20" y="22" width="72" height="38" rx="9"/><rect class="fl" x="95" y="34" width="7" height="14" rx="2.5"/><rect class="fl gl g1" x="29" y="31" width="14" height="20" rx="3"/><rect class="fl gl g2" x="48" y="31" width="14" height="20" rx="3"/><rect class="fl gl g3" x="67" y="31" width="14" height="20" rx="3"/><path class="st ac bz" d="M58 6 49 20h9l-3 12 11-16h-9z"/></svg>',
+  bell:()=>'<svg class="il" viewBox="0 0 120 80" aria-hidden="true"><ellipse class="sf" cx="60" cy="72" rx="26" ry="4"/><g class="bl"><g class="st ac" transform="translate(34 6) scale(2.2)">'+IC.bell+'</g></g><circle class="fl pg" cx="82" cy="18" r="4"/></svg>',
+  key:()=>'<svg class="il" viewBox="0 0 120 80" aria-hidden="true"><g class="ky"><circle class="sf" cx="34" cy="40" r="16"/><circle class="st ac" cx="34" cy="40" r="6"/><path class="st ac" d="M50 40h48M84 40v12M96 40v9"/></g><path class="st sp" d="M96 14v10M91 19h10M20 12v6M17 15h6"/></svg>',
+  book:()=>'<svg class="il flip" viewBox="0 0 160 56" aria-hidden="true"><path class="st ac" d="M6 40v-8l9-12h26l11 12h6v8M6 40h8M50 40H24M58 40h-4"/><circle class="sf" cx="19" cy="42" r="6"/><circle class="sf" cx="42" cy="42" r="6"/><path class="st rd" d="M2 52h66"/><rect class="sf" x="96" y="4" width="48" height="46" rx="7"/><path class="st" d="M106 17h28M106 26h28M106 35h16"/><path class="st ac ck2" pathLength="1" d="m121 41 5 5 10-12"/></svg>'
+};
+const ill=k=>'<div class="ilw">'+ILL[k]()+'</div>';
+const tankSvg=(ev,px)=>ev?'<svg class="tk" width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/><rect class="liq b" x="4.5" y="9.5" width="12" height="5" rx="1" fill="currentColor" stroke="none"/></svg>'
+  :'<svg class="tk" width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC.drop+'<g clip-path="url(#ilcp)"><g class="liq"><path d="M0 12q3-3 6 0t6 0 6 0 6 0V26H0z" fill="currentColor" stroke="none" opacity=".55"/></g></g></svg>';
+function okFlash(fuel){
+  try{const o=document.getElementById("okf");if(o)o.remove();
+    const d=document.createElement("div");d.id="okf";d.className="okf";d.setAttribute("aria-hidden","true");
+    d.innerHTML='<div class="okc"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle class="rg" cx="32" cy="32" r="28" pathLength="1"/><path class="ck" d="M19 33l9 9 17-19" pathLength="1"/></svg>'+(fuel?'<span class="okt">'+tankSvg(EV(),26)+"</span>":"")+"</div>";
+    document.body.appendChild(d);setTimeout(()=>{if(d.isConnected)d.remove()},1500);}catch(e){}
+}
 function catStyle(c,isFuel){
   if(isFuel||c==="Yakıt")return {ic:IC.drop,cl:"ic-amber"};
   if(c==="Sigorta"||c==="Araç vergisi")return {ic:IC.shield,cl:"ic-violet"};
@@ -725,7 +784,7 @@ function buildMonths(){
 function setLangCore(l){LANG=LANGS.includes(l)?l:"en";buildMonths()}
 setLangCore("tr");
 /* Sürüm etiketi: geri bildirim mesajına girer. Her yayında güncelleyin. */
-const APP_VERSION="0.14.0 (beta)";
+const APP_VERSION="0.15.0 (beta)";
 /* Geri bildirimin gideceği yer. Boşsa "Geri bildirim gönder" metni kopyalar/paylaşır. wa: ülke kodlu numara (başında + yok), email: adres. */
 const FEEDBACK={wa:"",email:""};
 const SV=4;
@@ -1135,7 +1194,7 @@ function lineChart(vals,sel){
   MS.forEach((m,i)=>{s+='<text class="tl'+(i===sel?" ts":"")+'" x="'+X(i).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle">'+m+'</text>'});
   return s+'</svg>';
 }
-const tile=(l,v,u,ic,cl)=>'<div class="tile">'+(ic?'<div class="t-ico '+(cl||"ic-blue")+'">'+svg(ic,16)+'</div>':"")+'<div class="tl-l">'+l+'</div><div class="tl-v">'+v+(v!=="–"&&u?'<small>'+u+'</small>':"")+'</div></div>';
+const tile=(l,v,u,ic,cl)=>'<div class="tile">'+(ic?'<div class="t-ico '+(cl||"ic-blue")+'">'+(ic.charAt(0)==="<"?ic:svg(ic,16))+'</div>':"")+'<div class="tl-l">'+l+'</div><div class="tl-v">'+v+(v!=="–"&&u?'<small>'+u+'</small>':"")+'</div></div>';
 const stnCard=()=>{const ev=EV(),t=ev?tx("Yakındaki Şarj İstasyonları"):tx("Yakındaki İstasyonlar");
   return '<button class="card stn" data-act="stn" aria-label="'+esc(t)+'"><span class="t-ico '+(ev?"ic-teal":"ic-amber")+'">'+svg(ev?IC.plug:IC.pump,18)+'</span><span class="stn-t">'+t+'</span><span class="stn-go" aria-hidden="true">'+svg(IC.ext,18)+'</span></button><p id="stnm" class="hint" role="status" aria-live="polite"></p>'};
 const stnUrl=()=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(EV()?tx("şarj istasyonu"):tx("akaryakıt istasyonu"));
@@ -1155,7 +1214,7 @@ function pMonth(){
     +tile(tx("Mesafe"),A.dist?f(A.dist,0):"–","km",IC.road,"ic-blue")
     +tile(tx("Tüketim"),A.cons?f(A.cons,1):A.ec?"~"+f(A.ec,1):"–",U100(),IC.gauge,"ic-teal")
     +tile(tx("Km başı maliyet"),A.ckm?f(A.ckm):"–",cu+"/km",IC.coin,"ic-amber")
-    +tile(EV()?tx("Enerji"):tx("Yakıt"),A.fl?f(A.fl,1):"–",U(),IC.drop,"ic-rose")
+    +tile(EV()?tx("Enerji"):tx("Yakıt"),A.fl?f(A.fl,1):"–",U(),tankSvg(EV(),16),"ic-rose")
     +tile(EV()?tx("kWh fiyatı"):tx("Litre fiyatı"),A.ppl?f(A.ppl):"–",cu+"/"+U(),IC.tag,"ic-violet")
     +tile(tx("Yıl başından"),f(Y.tot,0),cu,IC.cal,"ic-emerald")+"</div>"
     +(A.fl>0&&!A.cons?'<p class="hint">'+(A.ec?(EV()?tx("~ Kısmi şarjlara dayalı yaklaşık değer. Tam şarj yaptığınızda net hesap görünür."):tx("~ Kısmi dolumlara dayalı yaklaşık değer. Tam depo yaptığınızda net hesap görünür.")):(EV()?tx("Tüketim, iki ardışık “şarj tamamlandı” kaydı arasında hesaplanır."):tx("Tüketim, iki ardışık “depo doldu” kaydı arasında hesaplanır.")))+"</p>":"");
@@ -1175,7 +1234,7 @@ function pYear(){
     +tile(tx("Mesafe"),A.dist?f(A.dist,0):"–","km",IC.road,"ic-blue")
     +tile(tx("Km başı maliyet"),A.ckm?f(A.ckm):"–",cu+"/km",IC.tag,"ic-emerald")
     +tile(tx("Ort. tüketim"),A.cons?f(A.cons,1):A.ec?"~"+f(A.ec,1):"–",U100(),IC.gauge,"ic-teal")
-    +tile(EV()?tx("Enerji"):tx("Yakıt"),A.fl?f(A.fl,1):"–",U(),IC.drop,"ic-rose")+"</div>";
+    +tile(EV()?tx("Enerji"):tx("Yakıt"),A.fl?f(A.fl,1):"–",U(),tankSvg(EV(),16),"ic-rose")+"</div>";
   const vals=M.map(x=>x.tot),mx=Math.max.apply(null,vals),im=vals.indexOf(mx);
   const chart='<section class="card"><h3>'+tx("Aylık gider ({cu})",{cu:cu})+'</h3>'+barChart(vals,V.mode==="m"?V.m:-1)+'<p class="cap">'+(mx>0?tx("En yüksek ay: {m} · {v} {cu}",{m:MN[im],v:f(mx,0),cu:cu}):tx("Bu yıl henüz kayıt yok"))+"</p></section>";
   const tbl='<section class="card"><h3>'+tx("Aylık döküm")+'</h3><div class="mrow h"><span>'+tx("Ay")+'</span><span>'+tx("Gider")+'</span><span>'+(EV()?tx("Enerji kWh"):tx("Yakıt L"))+'</span><span>'+U100()+'</span></div>'
@@ -1212,7 +1271,7 @@ function pRem(){
   if(dv)return seg+(isPro()?pMnt():proCard(tx("Bakım defteri")));
   const list=S.rem.map(r=>({r:r,i:remInfo(r)})).sort((a,b)=>b.i.st-a.i.st);
   const head='<section class="card"><div class="tl-l">'+tx("Son bilinen sayaç")+'</div><div class="big" style="font-size:28px;margin-top:4px">'+(k?f(k,0)+"<small>km</small>":"–")+"</div></section>";
-  if(!list.length)return seg+head+'<section class="card empty"><h2>'+tx("Hatırlatma yok")+'</h2><p>'+tx("Motor yağı, filtreler, triger, balata, muayene gibi işleri ekleyin. Her X km veya ayda bir tekrar eden hatırlatıcılar için hazır öneriler var. Sayacınız ilerledikçe kalan km burada güncellenir.")+'</p><div class="row"><button class="btn pri" data-act="veh">'+tx("Aracıma göre plan oluştur")+'</button><button class="btn" data-act="radd">'+tx("Elle ekle")+'</button></div></section>';
+  if(!list.length)return seg+head+'<section class="card empty">'+ill("bell")+'<h2>'+tx("Hatırlatma yok")+'</h2><p>'+tx("Motor yağı, filtreler, triger, balata, muayene gibi işleri ekleyin. Her X km veya ayda bir tekrar eden hatırlatıcılar için hazır öneriler var. Sayacınız ilerledikçe kalan km burada güncellenir.")+'</p><div class="row"><button class="btn pri" data-act="veh">'+tx("Aracıma göre plan oluştur")+'</button><button class="btn" data-act="radd">'+tx("Elle ekle")+'</button></div></section>';
   return seg+head+list.map(x=>{const rec=x.r.ev>0||x.r.em>0;
     return '<div class="remw"><button class="rem s'+x.i.st+'" data-act="redit" data-id="'+esc(x.r.id)+'"><span><b>'+esc(tx(x.r.n))+"</b><small>"+x.i.parts.concat(x.i.every?[x.i.every]:[]).join(" · ")+'</small></span><span class="chip s'+x.i.st+'">'+(x.i.need?tx("Başlangıç yok"):[tx("Planlı"),tx("Yaklaşıyor"),tx("Gecikti")][x.i.st])+"</span></button>"
     +(rec&&isPro()?'<div class="rdone"><button class="btn" data-act="rdone" data-id="'+esc(x.r.id)+'" style="min-height:36px">'+tx("Yapıldı, deftere yaz")+'</button></div>':"")+"</div>"}).join("");
@@ -1220,15 +1279,15 @@ function pRem(){
 const proCard=t=>'<section class="card empty"><h2>'+t+' '+tx("Pro’da")+'</h2><p>'+tx("Hangi km’de hangi parça değişti, kaydedin ve ikinci elde alıcıya PDF olarak gönderin. Test için Ayarlar’dan Pro’yu açabilirsiniz.")+'</p><div class="row"><button class="btn pri" data-act="proon">'+tx("Pro’yu aç (test)")+'</button></div></section>';
 function pMnt(){
   const cu=esc(S.cur);
-  if(!S.mnt.length)return '<section class="card empty"><h2>'+tx("Bakım defteri boş")+'</h2><p>'+tx("Hangi km’de hangi parça değişti, kaç para tuttu, buraya yazın. Araç satarken bu geçmişi PDF olarak alıcıya gönderebilirsiniz.")+'</p><div class="row"><button class="btn pri" data-act="madd">'+tx("Bakım ekle")+'</button></div></section>';
+  if(!S.mnt.length)return '<section class="card empty">'+ill("book")+'<h2>'+tx("Bakım defteri boş")+'</h2><p>'+tx("Hangi km’de hangi parça değişti, kaç para tuttu, buraya yazın. Araç satarken bu geçmişi PDF olarak alıcıya gönderebilirsiniz.")+'</p><div class="row"><button class="btn pri" data-act="madd">'+tx("Bakım ekle")+'</button></div></section>';
   const tot=S.mnt.reduce((t,m)=>t+m.a,0);
-  return '<section class="card"><div class="tl-l">'+tx("Bakım kaydı")+'</div><div class="big" style="font-size:28px;margin-top:4px">'+S.mnt.length+'<small>'+tx("kayıt")+(tot>0?" · "+f(tot,0)+" "+cu:"")+"</small></div>"
+  return '<section class="card">'+ill("book")+'<div class="tl-l">'+tx("Bakım kaydı")+'</div><div class="big" style="font-size:28px;margin-top:4px">'+S.mnt.length+'<small>'+tx("kayıt")+(tot>0?" · "+f(tot,0)+" "+cu:"")+"</small></div>"
     +'<div class="row" style="margin-top:12px"><button class="btn pri" data-act="mpdf" style="min-height:44px">'+svg(IC.doc,18)+' '+tx("PDF kaydet")+'</button>'+(navigator.share?'<button class="btn" data-act="mpdfshare" style="min-height:44px">'+tx("Paylaş")+'</button>':"")+'</div>'
     +'<label class="chk" for="mamt" style="margin-top:12px"><input id="mamt" type="checkbox"'+(V.mamt!==false?" checked":"")+'><span>'+tx("Tutarları PDF’te göster")+'<small>'+tx("Satış için kapatın: alıcı hangi parçanın kaç km’de değiştiğini görür, ne kadar ödediğinizi görmez. PDF’e kesinleşen arıza onarımları da eklenir.")+'</small></span></label><div id="sm" class="msg" role="status"></div></section>'
     +S.mnt.slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.km||0)-(a.km||0)).map(m=>'<button class="rem s0" data-act="medit" data-id="'+esc(m.id)+'" style="margin-bottom:10px"><span><b>'+esc(tx(m.n))+"</b><small>"+trD(m.d)+(m.km>0?" · "+f(m.km,0)+" km":"")+(m.a>0?" · "+f(m.a)+" "+cu:"")+(m.note?"<br>"+esc(m.note):"")+"</small></span></button>").join("");
 }
 function pEmpty(){
-  return '<section class="card empty"><h2>'+tx("Henüz kayıt yok")+'</h2><p>'+(EV()?tx("Şarj ettiğinizde kWh, tutar ve sayaç km’sini girin."):tx("Yakıt aldığınızda litre, tutar ve sayaç km’sini girin."))+' '+tx("Tüketim ve km başı maliyet kendiliğinden hesaplanır.")+'</p><div class="row"><button class="btn pri" data-act="add">'+tx("İlk kaydı ekle")+'</button><button class="btn" data-act="demo">'+tx("Örnek veriyle gez")+'</button></div></section>';
+  return '<section class="card empty">'+ill(EV()?"plug":"road")+'<h2>'+tx("Henüz kayıt yok")+'</h2><p>'+(EV()?tx("Şarj ettiğinizde kWh, tutar ve sayaç km’sini girin."):tx("Yakıt aldığınızda litre, tutar ve sayaç km’sini girin."))+' '+tx("Tüketim ve km başı maliyet kendiliğinden hesaplanır.")+'</p><div class="row"><button class="btn pri" data-act="add">'+tx("İlk kaydı ekle")+'</button><button class="btn" data-act="demo">'+tx("Örnek veriyle gez")+'</button></div></section>';
 }
 function monthNav(){
   const n=new Date(),cur=V.y===n.getFullYear()&&(V.mode==="y"||V.m===n.getMonth());
@@ -1311,7 +1370,7 @@ function saveForm(){
   if(SH.fuel&&!g("ff").checked)rec.f=0;
   const i=SH.id?S.logs.findIndex(x=>String(x.id)===String(SH.id)):-1;
   if(i>=0){if(S.logs[i].x)rec.x=1;S.logs[i]=rec}else S.logs.push(rec);
-  save();V.y=+d.slice(0,4);V.m=+d.slice(5,7)-1;closeSh();draw();
+  save();V.y=+d.slice(0,4);V.m=+d.slice(5,7)-1;const fu=rec.l>0;closeSh();draw();okFlash(fu);
 }
 function openRem(id){
   const e=id?S.rem.find(r=>String(r.id)===String(id)):null,k=lastKm();
@@ -1365,7 +1424,7 @@ function saveDone(){
   if(r.ev>0&&!(km>0))return msg(tx("Km’yi girin, sonraki bakım buna göre hesaplanır."));
   S.mnt.push(migMnt({d:d,km:km,n:r.n,a:parseFloat($("#da").value)||0,note:$("#dn").value.trim()}));
   if(!r.ld||d>=r.ld){if(km>0)r.lk=km;r.ld=d}
-  save();closeSh();draw();
+  save();closeSh();draw();okFlash(false);
 }
 function openMnt(id){
   const e=id?S.mnt.find(m=>String(m.id)===String(id)):null;
@@ -1387,7 +1446,7 @@ function saveMnt(){
   const i=SH.id?S.mnt.findIndex(x=>String(x.id)===String(SH.id)):-1;
   if(i>=0)S.mnt[i]=m;else S.mnt.push(m);
   S.rem.forEach(r=>{if((r.ev>0||r.em>0)&&normP(r.n)===normP(nk)&&(!r.ld||d>=r.ld)){if(km>0)r.lk=km;r.ld=d}});
-  save();closeSh();draw();
+  save();closeSh();draw();okFlash(false);
 }
 function openVeh(auto){
   const v=S.veh||{mk:"",md:"",ft:"benzin",km:lastKm()||0,tm:"?"};
@@ -1735,7 +1794,7 @@ const curIss=()=>S.iss.find(i=>String(i.id)===String(V.iss))||null;
 const rchip=r=>'<span class="chip '+({ok:"s0",no:"s2","?":"nt"})[r]+'">'+tx(RLAB[r])+"</span>";
 const thumbs=(ids,act)=>ids.length?'<div class="ths">'+ids.map(id=>'<button class="th" data-act="'+act+'" data-id="'+esc(id)+'" aria-label="'+tx("Fotoğrafı aç")+'"><img data-ph="'+esc(id)+'" alt=""></button>').join("")+"</div>":"";
 function pIssList(){
-  if(!S.iss.length)return '<section class="card empty"><h2>'+tx("Arıza dosyası yok")+'</h2><p>'+tx("Bir arıza dosyası tek bir belirtiyi izler (örneğin “LPG’de güç kaybı”). Her usta ziyaretini, değişen parçaları ve sonucu ekleyin. Sorunu çözmeyen parçalar kendiliğinden “elenenler” listesine girer.")+'</p><div class="row"><button class="btn pri" data-act="iadd">'+tx("Arıza dosyası aç")+'</button><button class="btn" data-act="idemo">'+tx("Örneği göster")+'</button></div></section>';
+  if(!S.iss.length)return '<section class="card empty">'+ill("key")+'<h2>'+tx("Arıza dosyası yok")+'</h2><p>'+tx("Bir arıza dosyası tek bir belirtiyi izler (örneğin “LPG’de güç kaybı”). Her usta ziyaretini, değişen parçaları ve sonucu ekleyin. Sorunu çözmeyen parçalar kendiliğinden “elenenler” listesine girer.")+'</p><div class="row"><button class="btn pri" data-act="iadd">'+tx("Arıza dosyası aç")+'</button><button class="btn" data-act="idemo">'+tx("Örneği göster")+'</button></div></section>';
   const L=S.iss.map(locIss).sort((a,b)=>(a.s==="cozuldu")-(b.s==="cozuldu")||(issStats(b).last||b.d).localeCompare(issStats(a).last||a.d));
   return L.map(i=>{const st=issStats(i);
     return '<button class="rem iss'+(i.s==="cozuldu"?" solved":"")+'" data-act="iopen" data-id="'+esc(i.id)+'"><span><b>'+esc(i.t)+"</b>"+(i.x?' <span class="chip nt">'+tx("Örnek veri")+'</span>':"")
@@ -1774,7 +1833,7 @@ function pIssDetail(i){
 function pIssSum(i){
   i=locIss(i);
   const st=issStats(i),cu=esc(S.cur),lab=shopLabels(i),nm=v=>V.names&&v.w.trim()?esc(v.w):lab(v);
-  return '<div class="mnav noprint"><button class="lnk" data-act="isumx">'+(RTLP()?"› ":"‹ ")+tx("Dosyaya dön")+'</button></div>'
+  return '<div class="ilw noprint" style="margin-bottom:6px">'+ILL.book()+'</div><div class="mnav noprint"><button class="lnk" data-act="isumx">'+(RTLP()?"› ":"‹ ")+tx("Dosyaya dön")+'</button></div>'
     +'<div class="row noprint"><button class="btn pri" data-act="pdf" style="min-height:44px">'+svg(IC.doc,18)+' '+tx("PDF kaydet")+'</button>'+(navigator.share?'<button class="btn" data-act="pdfshare" style="min-height:44px">'+tx("Paylaş")+'</button>':"")+'<button class="btn" data-act="sumcopy" style="min-height:44px">'+tx("Metni kopyala")+'</button><button class="btn" data-act="print" style="min-height:44px">'+tx("Yazdır")+'</button></div>'
     +'<label class="chk noprint" for="pph"><input id="pph" type="checkbox"'+(V.pdfph?" checked":"")+'><span>'+tx("Fotoğrafları ve faturaları PDF’e ekle")+'<small>'+tx("Kapalıyken PDF yalnızca yazıdan oluşur ve küçük kalır. Fotoğraflar PDF’e girince dosya büyür.")+'</small></span></label>'
     +'<label class="chk noprint" for="snm" style="margin-top:0"><input id="snm" type="checkbox"'+(V.names?" checked":"")+'><span>'+tx("Servis adlarını göster")+'<small>'+tx("Kapalıyken “Servis 1, Servis 2” yazar. Yeni usta önceki ustaların adını görmeden değerlendirir.")+'</small></span></label>'
