@@ -667,7 +667,7 @@ try{applyTheme(localStorage.getItem("entrocar_theme")||(window.matchMedia&&match
   tests/logic.test.js bu bloğu (logic-start ile logic-end arası) okuyup Node'da test eder. */
 const APP_NAME="Entrocar";
 /* Sürüm etiketi: geri bildirim mesajına girer. Her yayında güncelleyin. */
-const APP_VERSION="0.9.2 (deneme)";
+const APP_VERSION="0.9.3 (deneme)";
 /* Geri bildirimin gideceği yer. Boşsa "Geri bildirim gönder" metni kopyalar/paylaşır. wa: ülke kodlu numara (başında + yok), email: adres. */
 const FEEDBACK={wa:"",email:""};
 const SV=3;
@@ -744,6 +744,17 @@ function aggOf(logs,seg,from,to){
   }
   const sg=seg.filter(s=>s.d>=from&&s.d<=to),sd=sg.reduce((a,s)=>a+s.dist,0),sl=sg.reduce((a,s)=>a+s.lit,0);
   o.cons=sd>0?sl/sd*100:0;
+  o.ec=0;
+  if(!o.cons){
+    // Tam depo aralığı yoksa: kısmi dolumlara dayalı yaklaşık değer (ilk kayıt referans, litresi sayılmaz)
+    const F=logs.filter(l=>l.l>0&&l.km>0).sort((a,b)=>a.km-b.km||a.d.localeCompare(b.d));
+    const bf=F.filter(l=>l.d<from),fi=F.filter(l=>l.d>=from&&l.d<=to);
+    const st=bf.length?bf[bf.length-1]:fi[0],rest=bf.length?fi:fi.slice(1);
+    if(st&&rest.length){
+      const dd=rest[rest.length-1].km-st.km,ll=rest.reduce((a,l)=>a+l.l,0),c=dd>0?ll/dd*100:0;
+      if(c>=2&&c<=30)o.ec=c;
+    }
+  }
   o.ckm=o.dist>0?o.tot/o.dist:0;
   o.ppl=o.fl>0?o.fc/o.fl:0;
   return o;
@@ -949,12 +960,12 @@ function pMonth(){
   const hero='<section class="card hero"><div class="eyebrow">'+MN[V.m]+" "+V.y+' gideri</div><div class="big">'+f(A.tot)+"<small>"+cu+"</small></div>"+chip+bud+"</section>";
   const tiles='<div class="tiles">'
     +tile("Mesafe",A.dist?f(A.dist,0):"–","km",IC.road,"ic-blue")
-    +tile("Tüketim",A.cons?f(A.cons,1):"–","L/100 km",IC.gauge,"ic-teal")
+    +tile("Tüketim",A.cons?f(A.cons,1):A.ec?"~"+f(A.ec,1):"–","L/100 km",IC.gauge,"ic-teal")
     +tile("Km başı maliyet",A.ckm?f(A.ckm):"–",cu+"/km",IC.coin,"ic-amber")
     +tile("Yakıt",A.fl?f(A.fl,1):"–","L",IC.drop,"ic-rose")
     +tile("Litre fiyatı",A.ppl?f(A.ppl):"–",cu+"/L",IC.tag,"ic-violet")
     +tile("Yıl başından",f(Y.tot,0),cu,IC.cal,"ic-emerald")+"</div>"
-    +(A.fl>0&&!A.cons?'<p class="hint">Tüketim, iki ardışık “depo doldu” kaydı arasında hesaplanır.</p>':"");
+    +(A.fl>0&&!A.cons?'<p class="hint">'+(A.ec?"~ Kısmi dolumlara dayalı yaklaşık değer. Tam depo yaptığınızda net hesap görünür.":"Tüketim, iki ardışık “depo doldu” kaydı arasında hesaplanır.")+"</p>":"");
   const vals=yearM().map(x=>x.tot),mx=Math.max.apply(null,vals),im=vals.indexOf(mx);
   const chart='<section class="card"><h3>'+V.y+" yılı, aylık gider</h3>"+barChart(vals,V.m)+'<p class="cap">'+(mx>0?"En yüksek ay: "+MN[im]+" · "+f(mx,0)+" "+cu:"Bu yıl henüz kayıt yok")+"</p></section>";
   const cats=Object.keys(A.by).map(k=>[k,A.by[k]]).sort((x,y)=>y[1]-x[1]);
@@ -970,12 +981,12 @@ function pYear(){
     +tile("Aylık ortalama",el&&A.tot?f(A.tot/el,0):"–",cu,IC.coin,"ic-amber")
     +tile("Mesafe",A.dist?f(A.dist,0):"–","km",IC.road,"ic-blue")
     +tile("Km başı maliyet",A.ckm?f(A.ckm):"–",cu+"/km",IC.tag,"ic-emerald")
-    +tile("Ort. tüketim",A.cons?f(A.cons,1):"–","L/100 km",IC.gauge,"ic-teal")
+    +tile("Ort. tüketim",A.cons?f(A.cons,1):A.ec?"~"+f(A.ec,1):"–","L/100 km",IC.gauge,"ic-teal")
     +tile("Yakıt",A.fl?f(A.fl,1):"–","L",IC.drop,"ic-rose")+"</div>";
   const vals=M.map(x=>x.tot),mx=Math.max.apply(null,vals),im=vals.indexOf(mx);
   const chart='<section class="card"><h3>Aylık gider ('+cu+')</h3>'+barChart(vals,V.mode==="m"?V.m:-1)+'<p class="cap">'+(mx>0?"En yüksek ay: "+MN[im]+" · "+f(mx,0)+" "+cu:"Bu yıl henüz kayıt yok")+"</p></section>";
   const tbl='<section class="card"><h3>Aylık döküm</h3><div class="mrow h"><span>Ay</span><span>Gider</span><span>Yakıt L</span><span>L/100 km</span></div>'
-    +M.map((x,i)=>'<button class="mrow" data-act="gm" data-m="'+i+'"><span>'+MN[i]+"</span><span>"+(x.n?f(x.tot,0):"–")+"</span><span>"+(x.fl?f(x.fl,1):"–")+"</span><span>"+(x.cons?f(x.cons,1):"–")+"</span></button>").join("")+"</section>";
+    +M.map((x,i)=>'<button class="mrow" data-act="gm" data-m="'+i+'"><span>'+MN[i]+"</span><span>"+(x.n?f(x.tot,0):"–")+"</span><span>"+(x.fl?f(x.fl,1):"–")+"</span><span>"+(x.cons?f(x.cons,1):x.ec?"~"+f(x.ec,1):"–")+"</span></button>").join("")+(M.some(x=>!x.cons&&x.ec)||(!A.cons&&A.ec)?'<p class="hint">~ Kısmi dolumlara dayalı yaklaşık değer</p>':"")+"</section>";
   const cons='<section class="card"><h3>Yakıt tüketimi (L/100 km)</h3>'+lineChart(M.map(x=>x.cons),-1)+"</section>";
   const names=CATS.slice();Object.keys(A.by).forEach(k=>{if(!names.includes(k))names.push(k)});
   const rows=names.filter(k=>A.by[k]>0);
